@@ -1428,7 +1428,9 @@
  "(aperto, con firma e timbro)": "(open, with signature and stamp)",
  "Un altro PDF…": "Another PDF…",
  "Salva il PDF firmato digitalmente": "Save the digitally signed PDF",
- "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "The digital signature only goes on PDFs: save the document as PDF first, then choose it here.",
  "Firmato digitalmente da": "Digitally signed by",
- "Data: ": "Date: "
+ "Data: ": "Date: ",
+ "Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file.": "CAdES signature with your Aruba remote signature: the document becomes a .p7m file holding the document and the signature. The signature isn't visible on the page, and opening it needs a .p7m reader (Aruba Sign, Dike…). Only the document's fingerprint goes to Aruba, not the file.",
+ "Salva il documento firmato digitalmente (.p7m)": "Save the digitally signed document (.p7m)",
+ "File firmato P7M": "P7M signed file"
 }

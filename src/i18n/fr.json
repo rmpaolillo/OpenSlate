@@ -1428,7 +1428,9 @@
  "(aperto, con firma e timbro)": "(ouvert, avec signature et cachet)",
  "Un altro PDF…": "Un autre PDF…",
  "Salva il PDF firmato digitalmente": "Enregistrer le PDF signé numériquement",
- "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "La signature numérique ne s'applique qu'aux PDF : enregistrez d'abord le document en PDF, puis choisissez-le ici.",
  "Firmato digitalmente da": "Signé numériquement par",
- "Data: ": "Date : "
+ "Data: ": "Date : ",
+ "Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file.": "Signature CAdES avec votre signature à distance Aruba : le document devient un fichier .p7m contenant le document et la signature. La signature n'est pas visible sur la page et il faut un lecteur de .p7m pour l'ouvrir (Aruba Sign, Dike…). Seule l'empreinte du document est envoyée à Aruba, pas le fichier.",
+ "Salva il documento firmato digitalmente (.p7m)": "Enregistrer le document signé numériquement (.p7m)",
+ "File firmato P7M": "Fichier signé P7M"
 }

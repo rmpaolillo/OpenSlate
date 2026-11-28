@@ -1428,7 +1428,9 @@
  "(aperto, con firma e timbro)": "（開いている文書、署名と印付き）",
  "Un altro PDF…": "別の PDF…",
  "Salva il PDF firmato digitalmente": "電子署名した PDF を保存",
- "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "電子署名は PDF にのみ付けられます。先に文書を PDF で保存し、ここで選んでください。",
  "Firmato digitalmente da": "電子署名者",
- "Data: ": "日付："
+ "Data: ": "日付：",
+ "Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file.": "Aruba のリモート署名による CAdES 署名：文書は、文書と署名を含む .p7m ファイルになります。署名はページ上には表示されず、開くには .p7m ビューア（Aruba Sign、Dike など）が必要です。Aruba に送られるのは文書の指紋だけで、ファイルは送られません。",
+ "Salva il documento firmato digitalmente (.p7m)": "電子署名した文書を保存（.p7m）",
+ "File firmato P7M": "P7M 署名ファイル"
 }

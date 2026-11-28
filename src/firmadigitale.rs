@@ -278,9 +278,6 @@ fn pdf_date(now: chrono::DateTime<chrono::Local>) -> String {
     format!("{}{sign}{:02}'{:02}'", now.format("D:%Y%m%d%H%M%S"), off / 3600, off % 3600 / 60)
 }
 
-/// Firma `pdf` (PAdES, invisibile: la firma grafica e il timbro ci sono già)
-/// con `signer` e il certificato `cert`. Il PDF firmato comincia con i byte
-/// di quello dato: la firma si aggiunge in fondo, il documento resta com'era.
 /// Dove si vede la firma digitale: pagina (da 0) e riquadro in frazioni della
 /// pagina vista (x0, y0, x1, y1 dall'alto a sinistra).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -330,6 +327,9 @@ fn pdf_rect(pdf: &[u8], at: Option<Visible>) -> Result<(usize, [f64; 4])> {
     Ok((page, [ax.min(bx) as f64, ay.min(by) as f64, ax.max(bx) as f64, ay.max(by) as f64]))
 }
 
+/// Firma `pdf` (PAdES, con il riquadro visibile in `at`) con `signer` e il
+/// certificato `cert`. Il PDF firmato comincia con i byte di quello dato: la
+/// firma si aggiunge in fondo, il documento resta com'era.
 fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>, at: Option<Visible>) -> Result<Vec<u8>> {
     let certificate = Certificate::parse(&cert.der).map_err(|e| anyhow!("il certificato di Aruba non si legge: {e}"))?;
     let error = Arc::new(Mutex::new(None));
@@ -354,12 +354,30 @@ fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>, at: Opt
 /// Firma `pdf` con la firma remota di Aruba: una firma, un codice OTP.
 /// `at`: dove si vede (`None`: in basso a destra dell'ultima pagina).
 pub fn sign_pdf(t: Arc<dyn Transport>, pdf: &[u8], acc: &Account, password: &str, otp: &str, cert: &RemoteCert, at: Option<Visible>) -> Result<Vec<u8>> {
+    let signer = arss(t, acc, password, otp, cert)?;
+    sign_with(pdf, cert, Box::new(signer), at).context("firma digitale")
+}
+
+fn arss(t: Arc<dyn Transport>, acc: &Account, password: &str, otp: &str, cert: &RemoteCert) -> Result<Arss> {
     let otp: String = otp.chars().filter(|c| !c.is_whitespace()).collect();
     if otp.len() < 6 || otp.len() > 8 || !otp.chars().all(|c| c.is_ascii_digit()) {
         bail!("il codice OTP sono 6–8 cifre (quelle dell'app Aruba OTP)");
     }
-    let signer = Arss { t, acc: acc.clone(), password: password.to_string(), otp, cert_id: cert.id.clone() };
-    sign_with(pdf, cert, Box::new(signer), at).context("firma digitale")
+    Ok(Arss { t, acc: acc.clone(), password: password.to_string(), otp, cert_id: cert.id.clone() })
+}
+
+/// La busta CAdES `.p7m` di `content` (un Word o un altro file che non sia un PDF).
+fn p7m_with(content: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>) -> Result<Vec<u8>> {
+    let certificate = Certificate::parse(&cert.der).map_err(|e| anyhow!("il certificato di Aruba non si legge: {e}"))?;
+    let key = RemoteKey { signer, public: certificate.public_key.clone(), error: Default::default() };
+    crate::cades::attached(content, &certificate, chrono::Utc::now(), |attrs| key.checked(DigestAlg::Sha256, attrs))
+}
+
+/// Firma `content` in CAdES con la firma remota di Aruba: il file `.p7m` (il
+/// documento dentro, la firma non si vede sulla pagina).
+pub fn sign_p7m(t: Arc<dyn Transport>, content: &[u8], acc: &Account, password: &str, otp: &str, cert: &RemoteCert) -> Result<Vec<u8>> {
+    let signer = arss(t, acc, password, otp, cert)?;
+    p7m_with(content, cert, Box::new(signer)).context("firma digitale")
 }
 
 /// Dove scrivere il PDF firmato digitalmente: accanto all'originale,
@@ -448,6 +466,36 @@ mod tests {
         assert!(b[2] <= 0.97 && b[3] <= 0.97 && b[0] > 0.5 && b[1] > 0.8, "{b:?}");
         let b = visible_box(a4, Some([0.95, 0.5, 1.0, 0.55]));
         assert!(b[0] >= 0.03 && b[2] <= 0.97, "{b:?}");
+    }
+
+    #[test]
+    fn p7m_si_verifica_con_openssl() {
+        let (cert, key) = identity_pair();
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let content = b"PK\x03\x04 un docx finto, con dentro firma e timbro".to_vec();
+        let p7m = p7m_with(&content, &cert, Box::new(Fake { key, got: got.clone(), wrong: false })).unwrap();
+        assert_eq!(got.lock().unwrap().len(), 1);
+        let ssl = ["/opt/homebrew/bin/openssl", "/usr/local/bin/openssl", "/usr/bin/openssl"].into_iter().find(|p| std::path::Path::new(p).exists());
+        let Some(ssl) = ssl else { return };
+        let dir = std::env::temp_dir().join(format!("openslate-p7m-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (inp, out, ca) = (dir.join("x.docx.p7m"), dir.join("x.docx"), dir.join("ca.pem"));
+        std::fs::write(&inp, &p7m).unwrap();
+        use base64::Engine;
+        let pem = format!("-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n", base64::engine::general_purpose::STANDARD.encode(&cert.der));
+        std::fs::write(&ca, pem).unwrap();
+        let o = std::process::Command::new(ssl)
+            .args(["cms", "-verify", "-binary", "-inform", "DER", "-purpose", "any", "-in"])
+            .arg(&inp)
+            .arg("-CAfile")
+            .arg(&ca)
+            .arg("-out")
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(std::fs::read(&out).unwrap(), content);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

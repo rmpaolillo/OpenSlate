@@ -1,7 +1,9 @@
 //! La finestra «Firma digitale»: firma un PDF con la firma remota di Aruba
-//! (vedi `crate::firmadigitale`). Si firma il PDF aperto, con la firma grafica e
-//! il timbro già messi: la firma digitale va per ultima, dopo il PDF non si tocca.
-//! Senza un PDF aperto se ne sceglie uno già salvato.
+//! (vedi `crate::firmadigitale`). Si firma il documento aperto, con la firma
+//! grafica e il timbro già messi: un PDF in PAdES (la firma si vede sulla
+//! pagina), un Word o un altro file in CAdES (il `.p7m`). La firma digitale va
+//! per ultima: dopo, il file non si tocca. Senza un documento aperto si sceglie
+//! un PDF già salvato.
 
 use super::{Action, App};
 use crate::firmadigitale::{self, Account};
@@ -13,8 +15,9 @@ use std::path::PathBuf;
 /// La finestra aperta.
 #[derive(Default)]
 pub(super) struct FirmaForm {
-    /// Il documento aperto da firmare: (id, titolo). Ha la precedenza su `pdf`.
-    doc: Option<(String, String)>,
+    /// Il documento aperto da firmare: id, titolo e formato in cui si salva
+    /// (`pdf` → PAdES, gli altri → `.p7m`). Ha la precedenza su `pdf`.
+    doc: Option<(String, String, String)>,
     pdf: Option<PathBuf>,
     account: String,
     password: String,
@@ -30,7 +33,7 @@ enum Job {
     /// Un PDF già salvato: il firmato gli va accanto.
     File(PathBuf),
     /// Il documento aperto, con i suoi tratti, salvato in `dst`.
-    Doc { id: String, view: crate::scene::View, pad: crate::stroke::Drawing, dst: PathBuf },
+    Doc { id: String, ext: String, view: crate::scene::View, pad: crate::stroke::Drawing, dst: PathBuf },
 }
 
 /// Cosa fa la finestra.
@@ -45,12 +48,9 @@ impl App {
     pub(super) fn apply_firma(&mut self, a: FirmaAction) {
         match a {
             FirmaAction::Open => {
-                // il PDF aperto; se no l'ultimo PDF salvato, se c'è
-                let doc = self.docui.doc.as_ref().filter(|d| d.signed_ext() == "pdf").map(|d| (d.id.clone(), d.title.clone()));
+                // il documento aperto; se no l'ultimo PDF salvato, se c'è
+                let doc = self.docui.doc.as_ref().map(|d| (d.id.clone(), d.title.clone(), d.signed_ext()));
                 let pdf = if doc.is_some() { None } else { self.docui.last_export.clone().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) && p.exists()) };
-                if doc.is_none() && self.docui.doc.is_some() {
-                    self.status = i18n::tf("La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.".to_string());
-                }
                 self.docui.firma = Some(FirmaForm { doc, pdf, account: self.settings.aruba_account.clone(), ..Default::default() });
             }
             FirmaAction::PickPdf => {
@@ -71,15 +71,21 @@ impl App {
                 let Some(f) = &self.docui.firma else { return };
                 // il documento aperto: si salva qui e si sceglie dove mettere il PDF firmato
                 let job = match (f.doc.clone(), f.pdf.clone()) {
-                    (Some((id, title)), _) => {
+                    (Some((id, title, ext)), _) => {
                         self.save_doc();
-                        let name = format!("{}-firmato-digitalmente", super::file_stem(&title));
-                        let Some(dst) = super::savedlg::save_file(&mut self.settings, "Salva il PDF firmato digitalmente", &name, "PDF", "pdf") else { return };
+                        let stem = super::file_stem(&title);
+                        let dst = if ext == "pdf" {
+                            super::savedlg::save_file(&mut self.settings, "Salva il PDF firmato digitalmente", &format!("{stem}-firmato-digitalmente"), "PDF", "pdf")
+                        } else {
+                            // contratto.docx → contratto-firmato.docx.p7m
+                            super::savedlg::save_file(&mut self.settings, "Salva il documento firmato digitalmente (.p7m)", &format!("{stem}-firmato.{ext}"), "File firmato P7M", "p7m")
+                        };
+                        let Some(dst) = dst else { return };
                         let (view, pad) = {
                             let s = self.hub.lock();
                             (s.view, s.drawing.clone())
                         };
-                        Job::Doc { id, view, pad, dst }
+                        Job::Doc { id, ext, view, pad, dst }
                     }
                     (None, Some(src)) => Job::File(src),
                     (None, None) => return,
@@ -96,20 +102,25 @@ impl App {
                 let tx = self.evt_tx.clone();
                 std::thread::spawn(move || {
                     let r = (|| -> anyhow::Result<PathBuf> {
-                        let (pdf, dst, at) = match job {
-                            Job::File(src) => (std::fs::read(&src)?, firmadigitale::signed_path(&src), None),
-                            // il PDF con firma grafica e timbro, in un file di passaggio
-                            Job::Doc { id, view, pad, dst } => {
-                                let tmp = std::env::temp_dir().join(format!("openslate-firma-{}.pdf", std::process::id()));
+                        // i byte da firmare; `Some(at)`: PDF (PAdES, la firma si vede in `at`)
+                        let (bytes, dst, pades) = match job {
+                            Job::File(src) => (std::fs::read(&src)?, firmadigitale::signed_path(&src), Some(None)),
+                            // il documento con firma grafica e timbro, in un file di passaggio
+                            Job::Doc { id, ext, view, pad, dst } => {
+                                let tmp = std::env::temp_dir().join(format!("openslate-firma-{}.{ext}", std::process::id()));
                                 let d = crate::document::Document::open_for(&id, crate::document::geom_for(view, &pad))?;
                                 let r = d.export_signed(view, &pad, &tmp).and_then(|_| Ok(std::fs::read(&tmp)?));
                                 let _ = std::fs::remove_file(&tmp);
-                                (r?, dst, Some(d.digital_sign_box(view, &pad)))
+                                let pades = (ext == "pdf").then(|| Some(d.digital_sign_box(view, &pad)));
+                                (r?, dst, pades)
                             }
                         };
                         let t: std::sync::Arc<dyn firmadigitale::Transport> = std::sync::Arc::new(firmadigitale::Https);
                         let certs = firmadigitale::certificates(&*t, &acc, &password)?;
-                        let out = firmadigitale::sign_pdf(t, &pdf, &acc, &password, &otp, &certs[0], at)?;
+                        let out = match pades {
+                            Some(at) => firmadigitale::sign_pdf(t, &bytes, &acc, &password, &otp, &certs[0], at)?,
+                            None => firmadigitale::sign_p7m(t, &bytes, &acc, &password, &otp, &certs[0])?,
+                        };
                         crate::web::write_atomic(&dst, &out)?;
                         Ok(dst)
                     })();
@@ -125,7 +136,12 @@ impl App {
             Ok(p) => {
                 self.docui.firma = None;
                 crate::settings::run_hook(&self.settings.hook, &p.to_string_lossy());
-                crate::platform::open(&p);
+                // un PDF si apre; un .p7m serve un lettore apposito: si apre la cartella
+                let is_pdf = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+                match p.parent().filter(|_| !is_pdf) {
+                    Some(dir) => crate::platform::open(dir),
+                    None => crate::platform::open(&p),
+                }
                 self.status = format!("Firmato digitalmente: {}", p.display());
                 self.docui.last_export = Some(p);
             }
@@ -150,11 +166,15 @@ impl App {
             .default_width(420.0)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                ui.label(i18n::t("Firma PAdES con la tua firma remota Aruba. Ad Aruba va solo l'impronta del documento, non il file. Fallo per ultimo: dopo la firma digitale il PDF non va più modificato."));
+                if f.doc.as_ref().is_some_and(|d| d.2 != "pdf") {
+                    ui.label(i18n::t("Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file."));
+                } else {
+                    ui.label(i18n::t("Firma PAdES con la tua firma remota Aruba. Ad Aruba va solo l'impronta del documento, non il file. Fallo per ultimo: dopo la firma digitale il PDF non va più modificato."));
+                }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let name = match &f.doc {
-                        Some((_, title)) => Some(format!("{title} {}", i18n::t("(aperto, con firma e timbro)"))),
+                        Some((_, title, _)) => Some(format!("{title} {}", i18n::t("(aperto, con firma e timbro)"))),
                         None => f.pdf.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()),
                     };
                     ui.label(format!("{} {}", ic::FILE_PDF, name.as_deref().unwrap_or(i18n::t("nessun PDF scelto"))));

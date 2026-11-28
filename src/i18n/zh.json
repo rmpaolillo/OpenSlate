@@ -1428,7 +1428,9 @@
  "(aperto, con firma e timbro)": "（已打开，含签名和印章）",
  "Un altro PDF…": "其他 PDF…",
  "Salva il PDF firmato digitalmente": "保存数字签名的 PDF",
- "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "数字签名只能用于 PDF：请先将文档保存为 PDF，再在此选择。",
  "Firmato digitalmente da": "数字签名者",
- "Data: ": "日期："
+ "Data: ": "日期：",
+ "Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file.": "使用 Aruba 远程签名进行 CAdES 签名：文档会变成一个包含文档和签名的 .p7m 文件。签名不会显示在页面上，打开它需要 .p7m 阅读器（Aruba Sign、Dike…）。发送给 Aruba 的只是文档的指纹，而不是文件本身。",
+ "Salva il documento firmato digitalmente (.p7m)": "保存数字签名的文档（.p7m）",
+ "File firmato P7M": "P7M 签名文件"
 }

@@ -1428,7 +1428,9 @@
  "(aperto, con firma e timbro)": "(відкритий, з підписом і печаткою)",
  "Un altro PDF…": "Інший PDF…",
  "Salva il PDF firmato digitalmente": "Зберегти PDF із цифровим підписом",
- "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "Цифровий підпис ставиться лише на PDF: спершу збережіть документ як PDF, потім виберіть його тут.",
  "Firmato digitalmente da": "Цифровий підпис:",
- "Data: ": "Дата: "
+ "Data: ": "Дата: ",
+ "Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file.": "Підпис CAdES вашим віддаленим підписом Aruba: документ стає файлом .p7m, що містить документ і підпис. Підпис не видно на сторінці, а щоб відкрити файл, потрібна програма для .p7m (Aruba Sign, Dike…). До Aruba надсилається лише відбиток документа, а не файл.",
+ "Salva il documento firmato digitalmente (.p7m)": "Зберегти документ із цифровим підписом (.p7m)",
+ "File firmato P7M": "Підписаний файл P7M"
 }
