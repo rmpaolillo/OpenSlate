@@ -1414,7 +1414,7 @@
  "Password": "Password",
  "Codice OTP": "OTP code",
  "dall'app Aruba OTP": "from the Aruba OTP app",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "User as in Aruba's SelfCare: user@domain (if you bought it on pec.it the domain is «firma»). The password and the OTP are not saved.",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Remote-signature user and password, not your SelfCare or PEC ones: the user is in Aruba's Welcome Letter. Write it as user@domain (if you bought it on pec.it the domain is «firma»). The password and the OTP are not saved.",
  "{} Firmo…": "{} Signing…",
  "{} Firma": "{} Sign",
  "Firma\ndigitale": "Digital\nsignature",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "Date and place",
  "Rimette la data di oggi": "Puts back today's date",
  "Città e data come vanno sul foglio: cambiale se serve": "City and date as they go on the page: change them if needed",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Drag date and place where they belong; change the text in the bar (Date and place), then Enter."
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Drag date and place where they belong; change the text in the bar (Date and place), then Enter.",
+ "(aperto, con firma e timbro)": "(open, with signature and stamp)",
+ "Un altro PDF…": "Another PDF…",
+ "Salva il PDF firmato digitalmente": "Save the digitally signed PDF",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "The digital signature only goes on PDFs: save the document as PDF first, then choose it here.",
+ "Firmato digitalmente da": "Digitally signed by",
+ "Data: ": "Date: "
 }

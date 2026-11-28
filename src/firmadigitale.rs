@@ -126,14 +126,18 @@ fn child<'a>(node: roxmltree::Node<'a, 'a>, name: &str) -> Option<&'a str> {
 
 /// Il messaggio per l'utente da `status`/`return_code`/`description` di Aruba.
 fn refusal(ret: roxmltree::Node, what: &str, secrets: &[&str]) -> anyhow::Error {
-    let code = child(ret, "return_code").unwrap_or("").trim();
     let desc = redact(child(ret, "description").unwrap_or("").trim(), secrets);
-    let why = match code {
+    // a volte il codice è solo nella descrizione: «Error 0003 - Invalid User Credentials»
+    let code = match child(ret, "return_code").map(str::trim).filter(|c| !c.is_empty()) {
+        Some(c) => c.to_string(),
+        None => desc.strip_prefix("Error ").and_then(|r| r.get(..4)).filter(|c| c.bytes().all(|b| b.is_ascii_digit())).unwrap_or("").to_string(),
+    };
+    let why = match code.as_str() {
         "0004" => "codice OTP sbagliato, già usato o scaduto (o OTP bloccato: in quel caso sbloccalo dal SelfCare di Aruba)".to_string(),
-        "0003" => "utente, dominio o password sbagliati".to_string(),
+        "0003" => "utente, dominio o password della firma remota sbagliati: controlla maiuscole e minuscole nella password. L'utente della firma remota è nella Welcome Letter di Aruba".to_string(),
         "0001" => format!("Aruba dice che la richiesta non è valida: {desc}"),
         _ if desc.is_empty() => format!("errore {code}"),
-        _ if code.is_empty() => desc,
+        "" => desc,
         _ => format!("{desc} (errore {code})"),
     };
     anyhow!("{what}: {why}")
@@ -277,13 +281,69 @@ fn pdf_date(now: chrono::DateTime<chrono::Local>) -> String {
 /// Firma `pdf` (PAdES, invisibile: la firma grafica e il timbro ci sono già)
 /// con `signer` e il certificato `cert`. Il PDF firmato comincia con i byte
 /// di quello dato: la firma si aggiunge in fondo, il documento resta com'era.
-fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>) -> Result<Vec<u8>> {
+/// Dove si vede la firma digitale: pagina (da 0) e riquadro in frazioni della
+/// pagina vista (x0, y0, x1, y1 dall'alto a sinistra).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Visible {
+    pub page: usize,
+    pub frac: [f32; 4],
+}
+
+/// Misure del riquadro della firma digitale, in punti.
+const BOX_W: f32 = 200.0;
+const BOX_H: f32 = 48.0;
+/// Margine dal bordo della pagina e dalla firma grafica, in frazioni.
+const MARGIN: f32 = 0.03;
+const GAP: f32 = 0.008;
+
+/// Il riquadro su una pagina di `size` punti: sotto la firma grafica e il timbro
+/// (`ink`, frazioni), o sopra se sotto non c'è posto; senza inchiostro in basso a destra.
+pub fn visible_box(size: (f32, f32), ink: Option<[f32; 4]>) -> [f32; 4] {
+    let (w, h) = ((BOX_W / size.0.max(1.0)).min(1.0 - 2.0 * MARGIN), (BOX_H / size.1.max(1.0)).min(1.0 - 2.0 * MARGIN));
+    let Some([x0, y0, x1, y1]) = ink else {
+        let (r, b) = (1.0 - MARGIN, 1.0 - MARGIN);
+        return [r - w, b - h, r, b];
+    };
+    let left = ((x0 + x1) / 2.0 - w / 2.0).clamp(MARGIN, 1.0 - MARGIN - w);
+    let top = if y1 + GAP + h <= 1.0 - MARGIN {
+        y1 + GAP
+    } else if y0 - GAP - h >= MARGIN {
+        y0 - GAP - h
+    } else {
+        1.0 - MARGIN - h
+    };
+    [left, top, left + w, top + h]
+}
+
+/// Il riquadro in coordinate PDF della pagina `at.page` (ultima pagina se è oltre).
+fn pdf_rect(pdf: &[u8], at: Option<Visible>) -> Result<(usize, [f64; 4])> {
+    let pages = crate::pdfdoc::pages_from_bytes(pdf).map_err(|e| anyhow!("il PDF non si apre: {e:#}"))?;
+    let last = pages.len().checked_sub(1).ok_or_else(|| anyhow!("il PDF non ha pagine"))?;
+    let page = at.map_or(last, |v| v.page.min(last));
+    let pg = pages[page];
+    let [u0, v0, u1, v1] = match at {
+        Some(v) => v.frac,
+        None => visible_box(pg.display_size(), None),
+    };
+    let (ax, ay) = pg.to_user(u0, v0);
+    let (bx, by) = pg.to_user(u1, v1);
+    Ok((page, [ax.min(bx) as f64, ay.min(by) as f64, ax.max(bx) as f64, ay.max(by) as f64]))
+}
+
+fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>, at: Option<Visible>) -> Result<Vec<u8>> {
     let certificate = Certificate::parse(&cert.der).map_err(|e| anyhow!("il certificato di Aruba non si legge: {e}"))?;
     let error = Arc::new(Mutex::new(None));
     let key = RemoteKey { signer, public: certificate.public_key.clone(), error: error.clone() };
     let id = DigitalId { key: PrivateKey::external(certificate.public_key.clone(), Arc::new(key)), certificate, chain: Vec::new(), friendly_name: None };
     let doc = pdfcraft_cos::Document::open(Arc::new(pdf.to_vec())).map_err(|e| anyhow!("il PDF non si apre: {e}"))?;
-    let opts = pdfcraft_sign::pdf::SignOptions { date: pdf_date(chrono::Local::now()), ..Default::default() };
+    // la firma si vede: «Firmato digitalmente da …» con la data
+    let (page, rect) = pdf_rect(pdf, at)?;
+    let labels = pdfcraft_sign::pdf::AppearanceLabels {
+        signed_by: crate::i18n::t("Firmato digitalmente da").into(),
+        date: crate::i18n::t("Data: ").into(),
+        ..Default::default()
+    };
+    let opts = pdfcraft_sign::pdf::SignOptions { date: pdf_date(chrono::Local::now()), page, rect: Some(rect), appearance_labels: labels, ..Default::default() };
     let out = pdfcraft_sign::pdf::sign(&doc, &id, &opts).map_err(|e| error.lock().unwrap().take().unwrap_or_else(|| anyhow!("firma del PDF: {e}")))?;
     if !out.starts_with(pdf) {
         bail!("il PDF firmato non contiene più il documento com'era: non lo salvo");
@@ -292,13 +352,14 @@ fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>) -> Resu
 }
 
 /// Firma `pdf` con la firma remota di Aruba: una firma, un codice OTP.
-pub fn sign_pdf(t: Arc<dyn Transport>, pdf: &[u8], acc: &Account, password: &str, otp: &str, cert: &RemoteCert) -> Result<Vec<u8>> {
+/// `at`: dove si vede (`None`: in basso a destra dell'ultima pagina).
+pub fn sign_pdf(t: Arc<dyn Transport>, pdf: &[u8], acc: &Account, password: &str, otp: &str, cert: &RemoteCert, at: Option<Visible>) -> Result<Vec<u8>> {
     let otp: String = otp.chars().filter(|c| !c.is_whitespace()).collect();
     if otp.len() < 6 || otp.len() > 8 || !otp.chars().all(|c| c.is_ascii_digit()) {
         bail!("il codice OTP sono 6–8 cifre (quelle dell'app Aruba OTP)");
     }
     let signer = Arss { t, acc: acc.clone(), password: password.to_string(), otp, cert_id: cert.id.clone() };
-    sign_with(pdf, cert, Box::new(signer)).context("firma digitale")
+    sign_with(pdf, cert, Box::new(signer), at).context("firma digitale")
 }
 
 /// Dove scrivere il PDF firmato digitalmente: accanto all'originale,
@@ -354,7 +415,11 @@ mod tests {
         let (cert, key) = identity_pair();
         let got = Arc::new(Mutex::new(Vec::new()));
         let src = pdf();
-        let out = sign_with(&src, &cert, Box::new(Fake { key, got: got.clone(), wrong: false })).unwrap();
+        let at = Visible { page: 0, frac: visible_box((595.0, 842.0), Some([0.6, 0.8, 0.9, 0.86])) };
+        let out = sign_with(&src, &cert, Box::new(Fake { key, got: got.clone(), wrong: false }), Some(at)).unwrap();
+        // la firma si vede: un widget con il suo aspetto, nel riquadro voluto
+        let tail = String::from_utf8_lossy(&out[src.len()..]).into_owned();
+        assert!(tail.contains("/Widget") && tail.contains("/AP"), "{tail}");
         assert!(out.starts_with(&src) && out.len() > src.len());
         // ad Aruba è andata una sola impronta SHA-256, non il documento
         let got = got.lock().unwrap();
@@ -370,9 +435,25 @@ mod tests {
     }
 
     #[test]
+    fn riquadro_sotto_la_firma_o_sopra() {
+        let a4 = (595.0, 842.0);
+        // sotto la firma, centrato su di essa
+        let b = visible_box(a4, Some([0.6, 0.7, 0.9, 0.78]));
+        assert!(b[1] > 0.78 && b[3] <= 0.97 && ((b[0] + b[2]) / 2.0 - 0.75).abs() < 1e-4, "{b:?}");
+        // in fondo alla pagina: sopra
+        let b = visible_box(a4, Some([0.6, 0.88, 0.9, 0.95]));
+        assert!(b[3] < 0.88, "{b:?}");
+        // senza firma: in basso a destra; mai fuori dalla pagina
+        let b = visible_box(a4, None);
+        assert!(b[2] <= 0.97 && b[3] <= 0.97 && b[0] > 0.5 && b[1] > 0.8, "{b:?}");
+        let b = visible_box(a4, Some([0.95, 0.5, 1.0, 0.55]));
+        assert!(b[0] >= 0.03 && b[2] <= 0.97, "{b:?}");
+    }
+
+    #[test]
     fn firma_sbagliata_non_entra() {
         let (cert, key) = identity_pair();
-        let err = sign_with(&pdf(), &cert, Box::new(Fake { key, got: Default::default(), wrong: true })).unwrap_err();
+        let err = sign_with(&pdf(), &cert, Box::new(Fake { key, got: Default::default(), wrong: true }), None).unwrap_err();
         assert!(err.to_string().contains("non corrisponde"), "{err:#}");
     }
 
@@ -403,6 +484,13 @@ mod tests {
     }
 
     #[test]
+    fn credenziali_col_codice_nella_descrizione() {
+        let t = Canned(soap("<description>Error 0003 - Invalid User Credentials</description><status>KO</status>"), Default::default());
+        let e = certificates(&t, &Account::parse("mario"), "segreta").unwrap_err().to_string();
+        assert!(e.contains("Welcome Letter") && !e.contains("segreta"), "{e}");
+    }
+
+    #[test]
     fn otp_sbagliato_in_parole_senza_segreti() {
         let t = Arc::new(Canned(soap("<description>OTP 12345678 non valido</description><return_code>0004</return_code><status>KO</status>"), Default::default()));
         let (cert, _) = identity_pair();
@@ -418,6 +506,6 @@ mod tests {
     fn otp_solo_cifre() {
         let (cert, _) = identity_pair();
         let t: Arc<dyn Transport> = Arc::new(Canned(String::new(), Default::default()));
-        assert!(sign_pdf(t, b"%PDF", &Account::parse("m"), "p", "12ab", &cert).unwrap_err().to_string().contains("6–8 cifre"));
+        assert!(sign_pdf(t, b"%PDF", &Account::parse("m"), "p", "12ab", &cert, None).unwrap_err().to_string().contains("6–8 cifre"));
     }
 }

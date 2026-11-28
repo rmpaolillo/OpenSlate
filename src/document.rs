@@ -326,6 +326,22 @@ impl Document {
         pdfdoc::write_overlay(&self.source_pdf(), dst, &self.overlay(view, pad))
     }
 
+    /// Dove mettere il riquadro visibile della firma digitale: sotto firma e
+    /// timbro dell'ultima pagina che ne ha (frazioni della pagina).
+    pub fn digital_sign_box(&self, view: View, pad: &Drawing) -> crate::firmadigitale::Visible {
+        let per_page = self.overlay(view, pad);
+        let inked = per_page.iter().rposition(|p| p.iter().any(|s| !s.highlight));
+        let page = inked.unwrap_or(self.pages.len().saturating_sub(1));
+        let ink = inked.map(|i| {
+            per_page[i].iter().filter(|s| !s.highlight).flat_map(|s| s.pts.iter()).fold([1f32, 1.0, 0.0, 0.0], |b, &(x, y)| {
+                let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+                [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+            })
+        });
+        let size = self.pages.get(page).map_or((595.0, 842.0), |p| p.pdf.display_size());
+        crate::firmadigitale::Visible { page, frac: crate::firmadigitale::visible_box(size, ink) }
+    }
+
     /// I tratti di ogni pagina in coordinate della pagina (0..1 dall'alto a sinistra).
     fn overlay(&self, view: View, pad: &Drawing) -> Vec<Vec<OverlayStroke>> {
         let (pw, ph) = page_dims(pad);

@@ -1414,7 +1414,7 @@
  "Password": "비밀번호",
  "Codice OTP": "OTP 코드",
  "dall'app Aruba OTP": "Aruba OTP 앱에서",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Aruba SelfCare와 같은 사용자: 사용자@도메인 (pec.it에서 구매했다면 도메인은 «firma»). 비밀번호와 OTP는 저장되지 않습니다.",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "SelfCare나 PEC가 아닌 원격 서명의 사용자와 비밀번호입니다. 사용자는 Aruba의 Welcome Letter에 있습니다. 사용자@도메인 형식으로 입력하세요(pec.it에서 구입했다면 도메인은 «firma»). 비밀번호와 OTP는 저장되지 않습니다.",
  "{} Firmo…": "{} 서명 중…",
  "{} Firma": "{} 서명",
  "Firma\ndigitale": "전자\n서명",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "날짜와 장소",
  "Rimette la data di oggi": "오늘 날짜로 되돌립니다",
  "Città e data come vanno sul foglio: cambiale se serve": "종이에 들어갈 도시와 날짜: 필요하면 바꾸세요",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "날짜와 장소를 원하는 곳으로 끌어다 놓고, 막대(날짜와 장소)에서 글자를 바꾼 뒤 Enter."
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "날짜와 장소를 원하는 곳으로 끌어다 놓고, 막대(날짜와 장소)에서 글자를 바꾼 뒤 Enter.",
+ "(aperto, con firma e timbro)": "(열린 문서, 서명과 도장 포함)",
+ "Un altro PDF…": "다른 PDF…",
+ "Salva il PDF firmato digitalmente": "디지털 서명된 PDF 저장",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "디지털 서명은 PDF에만 넣을 수 있습니다. 먼저 문서를 PDF로 저장한 뒤 여기서 선택하세요.",
+ "Firmato digitalmente da": "디지털 서명자",
+ "Data: ": "날짜: "
 }

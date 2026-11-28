@@ -1414,7 +1414,7 @@
  "Password": "密码",
  "Codice OTP": "OTP 验证码",
  "dall'app Aruba OTP": "来自 Aruba OTP 应用",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "用户名与 Aruba SelfCare 中相同：用户@域（在 pec.it 购买的域为 «firma»）。密码和 OTP 不会保存。",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "远程签名的用户名和密码，而不是 SelfCare 或 PEC 的：用户名在 Aruba 的 Welcome Letter 中。格式为 用户@域（在 pec.it 购买的，域为 «firma»）。密码和 OTP 不会保存。",
  "{} Firmo…": "{} 正在签名…",
  "{} Firma": "{} 签名",
  "Firma\ndigitale": "数字\n签名",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "日期和地点",
  "Rimette la data di oggi": "恢复为今天的日期",
  "Città e data come vanno sul foglio: cambiale se serve": "写在纸上的城市和日期：需要时可修改",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "把日期和地点拖到合适位置；在工具栏（日期和地点）中修改文字，然后按回车。"
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "把日期和地点拖到合适位置；在工具栏（日期和地点）中修改文字，然后按回车。",
+ "(aperto, con firma e timbro)": "（已打开，含签名和印章）",
+ "Un altro PDF…": "其他 PDF…",
+ "Salva il PDF firmato digitalmente": "保存数字签名的 PDF",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "数字签名只能用于 PDF：请先将文档保存为 PDF，再在此选择。",
+ "Firmato digitalmente da": "数字签名者",
+ "Data: ": "日期："
 }

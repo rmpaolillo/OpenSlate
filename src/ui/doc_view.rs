@@ -204,7 +204,7 @@ impl App {
         }
     }
 
-    fn save_doc(&mut self) {
+    pub(super) fn save_doc(&mut self) {
         self.sync_doc_strokes();
         if let Some(d) = &self.docui.doc {
             if let Err(e) = d.save() {

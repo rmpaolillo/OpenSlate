@@ -1414,7 +1414,7 @@
  "Password": "パスワード",
  "Codice OTP": "OTP コード",
  "dall'app Aruba OTP": "Aruba OTP アプリから",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "ユーザーは Aruba SelfCare と同じ：ユーザー@ドメイン（pec.it で購入した場合ドメインは「firma」）。パスワードと OTP は保存されません。",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "リモート署名のユーザーとパスワードです（SelfCare や PEC のものではありません）。ユーザーは Aruba の Welcome Letter に記載されています。ユーザー@ドメイン の形式で入力してください（pec.it で購入した場合、ドメインは «firma»）。パスワードと OTP は保存されません。",
  "{} Firmo…": "{} 署名中…",
  "{} Firma": "{} 署名",
  "Firma\ndigitale": "電子\n署名",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "日付と場所",
  "Rimette la data di oggi": "今日の日付に戻す",
  "Città e data come vanno sul foglio: cambiale se serve": "ページに入る市と日付：必要なら変更してください",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "日付と場所を置きたい場所へドラッグし、バー（日付と場所）で文字を変更して Enter。"
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "日付と場所を置きたい場所へドラッグし、バー（日付と場所）で文字を変更して Enter。",
+ "(aperto, con firma e timbro)": "（開いている文書、署名と印付き）",
+ "Un altro PDF…": "別の PDF…",
+ "Salva il PDF firmato digitalmente": "電子署名した PDF を保存",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "電子署名は PDF にのみ付けられます。先に文書を PDF で保存し、ここで選んでください。",
+ "Firmato digitalmente da": "電子署名者",
+ "Data: ": "日付："
 }

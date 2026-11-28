@@ -1414,7 +1414,7 @@
  "Password": "Mot de passe",
  "Codice OTP": "Code OTP",
  "dall'app Aruba OTP": "depuis l'app Aruba OTP",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Utilisateur comme dans le SelfCare d'Aruba : utilisateur@domaine (si tu l'as achetée sur pec.it, le domaine est «firma»). Le mot de passe et l'OTP ne sont pas enregistrés.",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Utilisateur et mot de passe de la signature à distance, pas ceux du SelfCare ou de la PEC : l'utilisateur figure dans la Welcome Letter d'Aruba. Écrivez-le sous la forme utilisateur@domaine (si vous l'avez achetée sur pec.it, le domaine est «firma»). Le mot de passe et l'OTP ne sont pas enregistrés.",
  "{} Firmo…": "{} Signature…",
  "{} Firma": "{} Signer",
  "Firma\ndigitale": "Signature\nnumérique",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "Date et lieu",
  "Rimette la data di oggi": "Remet la date du jour",
  "Città e data come vanno sul foglio: cambiale se serve": "Ville et date telles qu'elles iront sur la page : modifie-les si besoin",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Fais glisser la date et le lieu à leur place ; le texte se modifie dans la barre (Date et lieu), puis Entrée."
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Fais glisser la date et le lieu à leur place ; le texte se modifie dans la barre (Date et lieu), puis Entrée.",
+ "(aperto, con firma e timbro)": "(ouvert, avec signature et cachet)",
+ "Un altro PDF…": "Un autre PDF…",
+ "Salva il PDF firmato digitalmente": "Enregistrer le PDF signé numériquement",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "La signature numérique ne s'applique qu'aux PDF : enregistrez d'abord le document en PDF, puis choisissez-le ici.",
+ "Firmato digitalmente da": "Signé numériquement par",
+ "Data: ": "Date : "
 }

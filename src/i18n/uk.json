@@ -1414,7 +1414,7 @@
  "Password": "Пароль",
  "Codice OTP": "Код OTP",
  "dall'app Aruba OTP": "з застосунку Aruba OTP",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Користувач як у SelfCare Aruba: користувач@домен (якщо купили на pec.it, домен «firma»). Пароль і OTP не зберігаються.",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Користувач і пароль віддаленого підпису, а не SelfCare чи PEC: користувач указаний у Welcome Letter від Aruba. Пишіть як користувач@домен (якщо купили на pec.it, домен «firma»). Пароль і OTP не зберігаються.",
  "{} Firmo…": "{} Підписую…",
  "{} Firma": "{} Підписати",
  "Firma\ndigitale": "Цифровий\nпідпис",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "Дата і місце",
  "Rimette la data di oggi": "Повертає сьогоднішню дату",
  "Città e data come vanno sul foglio: cambiale se serve": "Місто і дата, як вони будуть на аркуші: змініть за потреби",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Перетягніть дату і місце куди треба; текст змінюється на панелі (Дата і місце), потім Enter."
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Перетягніть дату і місце куди треба; текст змінюється на панелі (Дата і місце), потім Enter.",
+ "(aperto, con firma e timbro)": "(відкритий, з підписом і печаткою)",
+ "Un altro PDF…": "Інший PDF…",
+ "Salva il PDF firmato digitalmente": "Зберегти PDF із цифровим підписом",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "Цифровий підпис ставиться лише на PDF: спершу збережіть документ як PDF, потім виберіть його тут.",
+ "Firmato digitalmente da": "Цифровий підпис:",
+ "Data: ": "Дата: "
 }

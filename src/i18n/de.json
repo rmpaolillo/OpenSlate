@@ -1414,7 +1414,7 @@
  "Password": "Passwort",
  "Codice OTP": "OTP-Code",
  "dall'app Aruba OTP": "aus der Aruba-OTP-App",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Benutzer wie im Aruba-SelfCare: benutzer@domäne (bei Kauf auf pec.it ist die Domäne «firma»). Passwort und OTP werden nicht gespeichert.",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Benutzer und Passwort der Fernsignatur, nicht die von SelfCare oder PEC: der Benutzer steht im Welcome Letter von Aruba. Schreiben Sie ihn als benutzer@domäne (bei Kauf auf pec.it ist die Domäne «firma»). Passwort und OTP werden nicht gespeichert.",
  "{} Firmo…": "{} Signiere…",
  "{} Firma": "{} Signieren",
  "Firma\ndigitale": "Digitale\nSignatur",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "Datum und Ort",
  "Rimette la data di oggi": "Setzt das heutige Datum wieder ein",
  "Città e data come vanno sul foglio: cambiale se serve": "Stadt und Datum, wie sie aufs Blatt kommen: ändere sie bei Bedarf",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Zieh Datum und Ort an die richtige Stelle; den Text änderst du in der Leiste (Datum und Ort), dann Eingabe."
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Zieh Datum und Ort an die richtige Stelle; den Text änderst du in der Leiste (Datum und Ort), dann Eingabe.",
+ "(aperto, con firma e timbro)": "(geöffnet, mit Unterschrift und Stempel)",
+ "Un altro PDF…": "Anderes PDF…",
+ "Salva il PDF firmato digitalmente": "Digital signiertes PDF speichern",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "Die digitale Signatur geht nur auf PDFs: speichern Sie das Dokument zuerst als PDF und wählen Sie es dann hier.",
+ "Firmato digitalmente da": "Digital signiert von",
+ "Data: ": "Datum: "
 }

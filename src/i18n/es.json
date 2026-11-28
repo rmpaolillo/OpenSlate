@@ -1414,7 +1414,7 @@
  "Password": "Contraseña",
  "Codice OTP": "Código OTP",
  "dall'app Aruba OTP": "de la app Aruba OTP",
- "Utente come nel SelfCare di Aruba: utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Usuario como en el SelfCare de Aruba: usuario@dominio (si la compraste en pec.it el dominio es «firma»). La contraseña y el OTP no se guardan.",
+ "Utente e password della firma remota, non quelli del SelfCare o della PEC: l'utente è nella Welcome Letter di Aruba. Scrivilo come utente@dominio (se l'hai comprata su pec.it il dominio è «firma»). La password e l'OTP non vengono salvati.": "Usuario y contraseña de la firma remota, no los del SelfCare ni de la PEC: el usuario está en la Welcome Letter de Aruba. Escríbelo como usuario@dominio (si la compraste en pec.it el dominio es «firma»). La contraseña y el OTP no se guardan.",
  "{} Firmo…": "{} Firmando…",
  "{} Firma": "{} Firmar",
  "Firma\ndigitale": "Firma\ndigital",
@@ -1424,5 +1424,11 @@
  "Data e luogo": "Fecha y lugar",
  "Rimette la data di oggi": "Vuelve a poner la fecha de hoy",
  "Città e data come vanno sul foglio: cambiale se serve": "Ciudad y fecha tal como van en la hoja: cámbialas si hace falta",
- "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Arrastra fecha y lugar a su sitio; el texto se cambia en la barra (Fecha y lugar), luego Intro."
+ "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.": "Arrastra fecha y lugar a su sitio; el texto se cambia en la barra (Fecha y lugar), luego Intro.",
+ "(aperto, con firma e timbro)": "(abierto, con firma y sello)",
+ "Un altro PDF…": "Otro PDF…",
+ "Salva il PDF firmato digitalmente": "Guardar el PDF firmado digitalmente",
+ "La firma digitale si mette solo sui PDF: salva prima il documento come PDF, poi sceglilo qui.": "La firma digital solo se pone en PDF: guarda primero el documento como PDF y luego elígelo aquí.",
+ "Firmato digitalmente da": "Firmado digitalmente por",
+ "Data: ": "Fecha: "
 }
