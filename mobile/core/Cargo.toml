@@ -8,8 +8,9 @@ publish = false
 
 [lib]
 name = "openslate_mobile"
-# cdylib per Android, staticlib per iOS
-crate-type = ["cdylib", "staticlib", "lib"]
+# cdylib per Android, staticlib per iOS. Niente "lib" (rlib): con un tipo che non si
+# ottimizza tutto insieme Cargo salta in silenzio la LTO di [profile.release]
+crate-type = ["cdylib", "staticlib"]
 
 [[bin]]
 name = "uniffi-bindgen"
