@@ -416,6 +416,23 @@ fn pdf_rect(pdf: &[u8], at: Option<Visible>) -> Result<(usize, [f64; 4])> {
     Ok((page, [ax.min(bx) as f64, ay.min(by) as f64, ax.max(bx) as f64, ay.max(by) as f64]))
 }
 
+/// Il sigillo di ceralacca con un margine trasparente a sinistra, largo quanto
+/// nella metà sinistra del riquadro resta oltre il sigillo. `pdfcraft_sign`
+/// infatti centra il disegno in quella metà (la metà di [`BOX_W`], tolto un
+/// bordo del 6% di [`BOX_H`]): il sigillo, quasi quadrato, restava a più di un
+/// centimetro dalle parole; così il suo bordo destro arriva accanto a loro.
+fn seal_image() -> (u32, u32, Vec<u8>) {
+    let (w, h, px) = crate::ceralacca::seal_rgba(192);
+    let pad = (BOX_H * 0.06).clamp(1.0, 6.0);
+    let half = (((BOX_W / 2.0 - 2.0 * pad) / (BOX_H - 2.0 * pad)) * h as f32).round() as u32;
+    let mut rgba = Vec::with_capacity((half * h * 4) as usize);
+    for row in px.chunks(w as usize * 4) {
+        rgba.extend(std::iter::repeat_n(0, (half - w) as usize * 4));
+        rgba.extend_from_slice(row);
+    }
+    (half, h, rgba)
+}
+
 /// Firma `pdf` (PAdES, con il riquadro visibile in `at`) con `signer` e il
 /// certificato `cert`. Il PDF firmato comincia con i byte di quello dato: la
 /// firma si aggiunge in fondo, il documento resta com'era.
@@ -433,7 +450,7 @@ fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>, at: Opt
         ..Default::default()
     };
     // a sinistra il sigillo di ceralacca, a destra chi ha firmato e quando
-    let (sw, sh, seal) = crate::ceralacca::seal_rgba(192);
+    let (sw, sh, seal) = seal_image();
     let graphic = pdfcraft_sign::Graphic::Image { width: sw, height: sh, rgba: Arc::new(seal) };
     let opts = pdfcraft_sign::pdf::SignOptions {
         date: pdf_date(chrono::Local::now()),
@@ -537,6 +554,8 @@ mod tests {
         // la firma si vede: un widget con il suo aspetto, nel riquadro voluto
         let tail = String::from_utf8_lossy(&out[src.len()..]).into_owned();
         assert!(tail.contains("/Widget") && tail.contains("/AP"), "{tail}");
+        // il sigillo col margine trasparente: largo quanto la metà sinistra del riquadro
+        assert!(tail.contains("/Width 434"), "{tail}");
         assert!(out.starts_with(&src) && out.len() > src.len());
         // ad Aruba è andata una sola impronta SHA-256, non il documento
         let got = got.lock().unwrap();
