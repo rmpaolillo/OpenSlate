@@ -339,7 +339,19 @@ impl Document {
             })
         });
         let size = self.pages.get(page).map_or((595.0, 842.0), |p| p.pdf.display_size());
-        crate::firmadigitale::Visible { page, frac: crate::firmadigitale::visible_box(size, ink) }
+        // dove la pagina è libera: l'immagine della pagina dice dov'è il testo
+        let img = self.pages.get(page).and_then(|p| tiny_skia::Pixmap::load_png(&p.png).ok());
+        let frac = match img {
+            Some(pm) => {
+                let mut busy = crate::firmadigitale::Busy::from_rgba(pm.width(), pm.height(), pm.data());
+                for s in per_page.get(page).into_iter().flatten().filter(|s| !s.highlight) {
+                    busy.mark(s.pts.iter().fold([1f32, 1.0, 0.0, 0.0], |b, &(x, y)| [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]));
+                }
+                crate::firmadigitale::free_box(size, ink, &busy)
+            }
+            None => crate::firmadigitale::visible_box(size, ink),
+        };
+        crate::firmadigitale::Visible { page, frac }
     }
 
     /// I tratti di ogni pagina in coordinate della pagina (0..1 dall'alto a sinistra).

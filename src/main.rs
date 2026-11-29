@@ -24,6 +24,7 @@ mod docimport;
 mod docrender;
 mod docagent;
 mod cades;
+mod ceralacca;
 mod firmadigitale;
 mod docxfonts;
 mod docstore;

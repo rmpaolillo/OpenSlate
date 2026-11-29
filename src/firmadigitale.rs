@@ -287,8 +287,8 @@ pub struct Visible {
 }
 
 /// Misure del riquadro della firma digitale, in punti.
-const BOX_W: f32 = 200.0;
-const BOX_H: f32 = 48.0;
+const BOX_W: f32 = 210.0;
+const BOX_H: f32 = 58.0;
 /// Margine dal bordo della pagina e dalla firma grafica, in frazioni.
 const MARGIN: f32 = 0.03;
 const GAP: f32 = 0.008;
@@ -310,6 +310,95 @@ pub fn visible_box(size: (f32, f32), ink: Option<[f32; 4]>) -> [f32; 4] {
         1.0 - MARGIN - h
     };
     [left, top, left + w, top + h]
+}
+
+/// Dove la pagina è già occupata (testo, loghi, immagini, inchiostro): una
+/// griglia di celle sulla pagina vista, `true` dove c'è qualcosa.
+pub struct Busy {
+    cols: usize,
+    rows: usize,
+    cells: Vec<bool>,
+}
+
+/// Quante celle in larghezza (circa 5 punti su un A4).
+const COLS: usize = 120;
+
+impl Busy {
+    /// Dall'immagine della pagina (RGBA premoltiplicato, sfondo bianco o
+    /// trasparente): occupato dove un pixel è scuro. Le filigrane chiare no.
+    pub fn from_rgba(width: u32, height: u32, rgba: &[u8]) -> Busy {
+        let (w, h) = (width.max(1) as usize, height.max(1) as usize);
+        let cols = COLS.min(w);
+        let rows = ((h * cols) / w).max(1);
+        let mut cells = vec![false; cols * rows];
+        for (i, px) in rgba.as_chunks::<4>().0.iter().enumerate().take(w * h) {
+            // su bianco: il colore premoltiplicato più il bianco che resta
+            let bg = 255 - px[3] as u32;
+            let lum = (px[0] as u32 + bg) * 30 + (px[1] as u32 + bg) * 59 + (px[2] as u32 + bg) * 11;
+            if lum < 200 * 100 {
+                let (x, y) = (i % w, i / w);
+                cells[(y * rows / h) * cols + x * cols / w] = true;
+            }
+        }
+        Busy { cols, rows, cells }
+    }
+
+    /// Occupa anche il riquadro `frac` (la firma grafica e il timbro).
+    pub fn mark(&mut self, frac: [f32; 4]) {
+        let (c0, r0, c1, r1) = self.span(frac);
+        for r in r0..r1 {
+            self.cells[r * self.cols + c0..r * self.cols + c1].fill(true);
+        }
+    }
+
+    /// Le celle (colonne e righe, fine esclusa) che toccano `frac`.
+    fn span(&self, [x0, y0, x1, y1]: [f32; 4]) -> (usize, usize, usize, usize) {
+        let cell = |v: f32, n: usize, up: bool| -> usize {
+            let v = v.clamp(0.0, 1.0) * n as f32;
+            (if up { v.ceil() } else { v.floor() } as usize).min(n)
+        };
+        let c0 = cell(x0, self.cols, false);
+        let r0 = cell(y0, self.rows, false);
+        (c0, r0, cell(x1, self.cols, true).max(c0), cell(y1, self.rows, true).max(r0))
+    }
+}
+
+/// Il riquadro della firma digitale dove la pagina è libera, il più vicino
+/// possibile a dove andrebbe (`visible_box`: sotto la firma grafica, o in basso
+/// a destra). Se non c'è posto libero, quello di `visible_box`.
+pub fn free_box(size: (f32, f32), ink: Option<[f32; 4]>, busy: &Busy) -> [f32; 4] {
+    let want = visible_box(size, ink);
+    let (bw, bh) = (want[2] - want[0], want[3] - want[1]);
+    let (cols, rows) = (busy.cols, busy.rows);
+    // somme per rettangoli: quante celle occupate in un riquadro, subito
+    let at = |r: usize, c: usize| r * (cols + 1) + c;
+    let mut sum = vec![0u32; (cols + 1) * (rows + 1)];
+    for r in 0..rows {
+        for c in 0..cols {
+            sum[at(r + 1, c + 1)] = busy.cells[r * cols + c] as u32 + sum[at(r, c + 1)] + sum[at(r + 1, c)] - sum[at(r, c)];
+        }
+    }
+    let count = |(c0, r0, c1, r1): (usize, usize, usize, usize)| sum[at(r1, c1)] + sum[at(r0, c0)] - sum[at(r0, c1)] - sum[at(r1, c0)];
+    // un filo di margine attorno, perché non tocchi il testo
+    let pad = 1.0 / cols as f32;
+    let (cx, cy) = ((want[0] + want[2]) / 2.0, (want[1] + want[3]) / 2.0);
+    let mut best: Option<(f32, [f32; 4])> = None;
+    let (step_x, step_y) = (1.0 / cols as f32, 1.0 / rows as f32);
+    let mut y = MARGIN;
+    while y + bh <= 1.0 - MARGIN + 1e-4 {
+        let mut x = MARGIN;
+        while x + bw <= 1.0 - MARGIN + 1e-4 {
+            let b = [x, y, x + bw, y + bh];
+            let (dx, dy) = ((x + bw / 2.0 - cx) * size.0, (y + bh / 2.0 - cy) * size.1);
+            let d = dx * dx + dy * dy;
+            if best.is_none_or(|(bd, _)| d < bd) && count(busy.span([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad])) == 0 {
+                best = Some((d, b));
+            }
+            x += step_x;
+        }
+        y += step_y;
+    }
+    best.map_or(want, |(_, b)| b)
 }
 
 /// Il riquadro in coordinate PDF della pagina `at.page` (ultima pagina se è oltre).
@@ -343,7 +432,17 @@ fn sign_with(pdf: &[u8], cert: &RemoteCert, signer: Box<dyn HashSigner>, at: Opt
         date: crate::i18n::t("Data: ").into(),
         ..Default::default()
     };
-    let opts = pdfcraft_sign::pdf::SignOptions { date: pdf_date(chrono::Local::now()), page, rect: Some(rect), appearance_labels: labels, ..Default::default() };
+    // a sinistra il sigillo di ceralacca, a destra chi ha firmato e quando
+    let (sw, sh, seal) = crate::ceralacca::seal_rgba(192);
+    let graphic = pdfcraft_sign::Graphic::Image { width: sw, height: sh, rgba: Arc::new(seal) };
+    let opts = pdfcraft_sign::pdf::SignOptions {
+        date: pdf_date(chrono::Local::now()),
+        page,
+        rect: Some(rect),
+        appearance_labels: labels,
+        graphic: Some(graphic),
+        ..Default::default()
+    };
     let out = pdfcraft_sign::pdf::sign(&doc, &id, &opts).map_err(|e| error.lock().unwrap().take().unwrap_or_else(|| anyhow!("firma del PDF: {e}")))?;
     if !out.starts_with(pdf) {
         bail!("il PDF firmato non contiene più il documento com'era: non lo salvo");
@@ -496,6 +595,49 @@ mod tests {
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
         assert_eq!(std::fs::read(&out).unwrap(), content);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn riquadro_dove_la_pagina_e_libera() {
+        let a4 = (595.0, 842.0);
+        // pagina bianca con una riga di testo in fondo a destra (dove andrebbe)
+        let (w, h) = (240u32, 340u32);
+        let mut px = vec![255u8; (w * h * 4) as usize];
+        for y in 300..330 {
+            for x in 120..235 {
+                px[((y * w + x) * 4) as usize..][..3].fill(0);
+            }
+        }
+        let busy = Busy::from_rgba(w, h, &px);
+        let b = free_box(a4, None, &busy);
+        let text = [120.0 / 240.0, 300.0 / 340.0, 235.0 / 240.0, 330.0 / 340.0];
+        let overlap = b[0] < text[2] && text[0] < b[2] && b[1] < text[3] && text[1] < b[3];
+        assert!(!overlap, "{b:?}");
+        // resta in basso, appena sopra il testo
+        assert!(b[3] <= text[1] && b[1] > 0.7, "{b:?}");
+        // la firma grafica segnata come occupata: il riquadro le va sotto, senza toccarla
+        let mut busy = Busy::from_rgba(w, h, &vec![255u8; (w * h * 4) as usize]);
+        let ink = [0.55, 0.5, 0.9, 0.6];
+        busy.mark(ink);
+        let b = free_box(a4, Some(ink), &busy);
+        assert!(b[1] >= 0.6 && b[1] < 0.65, "{b:?}");
+    }
+
+    /// Prova a mano: `FD_PDF=x.pdf FD_PNG=ultima-pagina.png cargo test -- --ignored su_un_pdf`
+    /// firma (con un certificato finto) e scrive `/tmp/fd-prova.pdf`.
+    #[test]
+    #[ignore]
+    fn su_un_pdf() {
+        let (Ok(pdf), Ok(png)) = (std::env::var("FD_PDF"), std::env::var("FD_PNG")) else { return };
+        let src = std::fs::read(pdf).unwrap();
+        let pages = crate::pdfdoc::pages_from_bytes(&src).unwrap();
+        let page = pages.len() - 1;
+        let pm = tiny_skia::Pixmap::load_png(png).unwrap();
+        let busy = Busy::from_rgba(pm.width(), pm.height(), pm.data());
+        let frac = free_box(pages[page].display_size(), None, &busy);
+        let (cert, key) = identity_pair();
+        let out = sign_with(&src, &cert, Box::new(Fake { key, got: Default::default(), wrong: false }), Some(Visible { page, frac })).unwrap();
+        std::fs::write("/tmp/fd-prova.pdf", out).unwrap();
     }
 
     #[test]
