@@ -80,12 +80,12 @@ photocraft-color = { git = "https://github.com/storytold/photocraft", rev = "d05
 photocraft-geom = { git = "https://github.com/storytold/photocraft", rev = "d056dc4e9965ed115e1e65b965973549b4e38f0d" }
 # Immagini SVG: pagine e firma col motore di VectorCraft (MIT OR Apache-2.0,
 # © ArtCraft Team), senza la sua interfaccia. Da GitHub, versione fissa.
-vectorcraft-engine = { git = "https://github.com/storytold/vectorcraft", rev = "b3514b627778a7fc91e7a5aca9ebc85b3380d80b" }
-vectorcraft-render = { git = "https://github.com/storytold/vectorcraft", rev = "b3514b627778a7fc91e7a5aca9ebc85b3380d80b" }
+vectorcraft-engine = { git = "https://github.com/storytold/vectorcraft", rev = "3ad283b9b0b2b4cb81ba1c141edcfe02df22add9" }
+vectorcraft-render = { git = "https://github.com/storytold/vectorcraft", rev = "3ad283b9b0b2b4cb81ba1c141edcfe02df22add9" }
 # La chat AI modifica i documenti aperti coi server MCP della suite Craft, in
 # modalità headless dentro l'app (MIT OR Apache-2.0, © ArtCraft Team)
 wordcraft-mcp = { git = "https://github.com/storytold/wordcraft", rev = "54f6709a97589998b3c05548e5d3810809c11ba0" }
-vectorcraft-mcp = { git = "https://github.com/storytold/vectorcraft", rev = "b3514b627778a7fc91e7a5aca9ebc85b3380d80b" }
+vectorcraft-mcp = { git = "https://github.com/storytold/vectorcraft", rev = "3ad283b9b0b2b4cb81ba1c141edcfe02df22add9" }
 pdfcraft-automation = { git = "https://github.com/storytold/pdfcraft", rev = "65eaacb6bf057daedf9e48f0fe203f14bcd08fe6" }
 pdfcraft-engine = { git = "https://github.com/storytold/pdfcraft", rev = "65eaacb6bf057daedf9e48f0fe203f14bcd08fe6" }
 photocraft-automation = { git = "https://github.com/storytold/photocraft", rev = "d056dc4e9965ed115e1e65b965973549b4e38f0d" }
