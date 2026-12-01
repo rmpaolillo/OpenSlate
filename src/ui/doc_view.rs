@@ -56,6 +56,8 @@ pub(super) struct DocUi {
     pub proposed: std::collections::VecDeque<(usize, Stamp)>,
     /// La finestra «Firma digitale», se aperta.
     pub firma: Option<super::firmadig_ui::FirmaForm>,
+    /// La finestra con chi ha firmato il documento aperto (venuto da un `.p7m`).
+    pub signed_info: bool,
     /// Registrazione della firma: tratti e sfondo da rimettere dopo.
     pub capture: Option<(Vec<Stroke>, Option<PageBg>)>,
     pub signature: Option<Signature>,
@@ -116,6 +118,7 @@ impl DocUi {
             stamp: None,
             proposed: Default::default(),
             firma: None,
+            signed_info: false,
             capture: None,
             signature: Signature::load(),
             last_export: None,
@@ -155,6 +158,10 @@ pub(super) enum DocAction {
     /// La finestra dei timbri (su quale).
     StampWindow(Option<usize>),
     OpenLastExport,
+    /// Chi ha firmato il documento (venuto da un `.p7m`): mostra o nasconde la finestra.
+    SignedInfo,
+    /// Salva il documento dentro la busta `.p7m`, senza firma, dove si sceglie.
+    ExtractSigned,
     /// Scheda «Lavagna»: chiude il documento (la sua scheda resta).
     TabBoard,
     /// ✕ su una scheda: chiude il documento se è quello aperto e toglie la scheda.
@@ -272,6 +279,8 @@ impl App {
         let n = d.pages.len();
         let title = d.title.clone();
         let cur = d.current;
+        // venuto da un .p7m: subito chi l'ha firmato e com'è la firma
+        self.docui.signed_info = d.signed.is_some();
         self.docui.doc = Some(d);
         self.docui.tex.clear();
         // load_page, non show_page: la lavagna attuale non va copiata nel documento.
@@ -900,6 +909,97 @@ impl App {
                     crate::platform::open(p);
                 }
             }
+            DocAction::SignedInfo => self.docui.signed_info = !self.docui.signed_info,
+            DocAction::ExtractSigned => {
+                let Some(d) = self.docui.doc.as_ref().filter(|d| d.signed.is_some()) else { return };
+                let ext = d.signed_source_ext();
+                let kind = match ext.as_str() {
+                    "pdf" => "PDF",
+                    "docx" | "doc" => "Documento Word",
+                    "odt" => "Documento OpenDocument",
+                    "rtf" => "RTF",
+                    e if matches!(e, "png" | "jpg" | "jpeg" | "webp" | "tif" | "tiff" | "bmp" | "gif") => "Immagine",
+                    _ => "Documento",
+                };
+                let stem = super::file_stem(&d.title);
+                let Some(dst) = super::savedlg::save_file(&mut self.settings, "Estrai il documento firmato (senza busta)", &stem, kind, &ext) else { return };
+                match d.signed_source().ok_or_else(|| "documento senza originale".to_string()).and_then(|src| std::fs::copy(&src, &dst).map_err(|e| e.to_string())) {
+                    Ok(_) => self.status = format!("{} {}", i18n::t("Documento estratto:"), dst.display()),
+                    Err(e) => self.status = format!("⚠ {e}"),
+                }
+            }
+        }
+    }
+
+    /// La finestra «Firma digitale del documento»: chi ha firmato il `.p7m` da
+    /// cui è venuto, quando, e se la firma è ancora integra.
+    pub(super) fn signed_window(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        use super::theme::{icon, semibold, Tokens};
+        if !self.docui.signed_info {
+            return;
+        }
+        let Some(d) = self.docui.doc.as_ref().filter(|d| d.signed.is_some()) else { return };
+        let s = d.signed.clone().unwrap();
+        let t = Tokens::get(ctx);
+        let mut open = true;
+        let mut act = None;
+        let mut close = false;
+        egui::Window::new(i18n::t("Firma digitale del documento"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_width(460.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                let (good, bad) = (egui::Color32::from_rgb(40, 140, 70), egui::Color32::from_rgb(200, 40, 40));
+                let (glyph, verdict, color) = if s.intact {
+                    (ic::SEAL_CHECK, i18n::t("Firma integra: il documento non è cambiato dopo la firma"), good)
+                } else {
+                    (ic::WARNING_CIRCLE, i18n::t("La firma non corrisponde al documento: è stato cambiato dopo la firma"), bad)
+                };
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(glyph).font(icon(24.0)).color(color));
+                    ui.label(egui::RichText::new(verdict).font(semibold(13.0)).color(color));
+                });
+                ui.add_space(8.0);
+                egui::Grid::new("signed_grid").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
+                    let dim = |s: &str| egui::RichText::new(s.to_string()).color(t.text_dim);
+                    ui.label(dim(i18n::t("Firmatario")));
+                    ui.label(&s.signer);
+                    ui.end_row();
+                    ui.label(dim(i18n::t("Emesso da")));
+                    ui.label(&s.issuer);
+                    ui.end_row();
+                    ui.label(dim(i18n::t("Data della firma")));
+                    ui.label(s.when.as_deref().unwrap_or(i18n::t("non indicata")));
+                    ui.end_row();
+                    ui.label(dim(i18n::t("Certificato")));
+                    let v = match s.valid_at_signing {
+                        Some(true) => i18n::t("valido alla data della firma"),
+                        Some(false) => i18n::t("non valido alla data della firma"),
+                        None => i18n::t("validità non controllata (senza data di firma)"),
+                    };
+                    ui.label(if s.validity.is_empty() { v.to_string() } else { format!("{v} ({})", s.validity) });
+                    ui.end_row();
+                });
+                ui.add_space(6.0);
+                ui.add(egui::Label::new(egui::RichText::new(i18n::t("La catena di certificati non si verifica qui: per la validità legale della firma usa un verificatore riconosciuto (per esempio quello della Gazzetta Ufficiale, o Aruba Sign, Dike…).")).font(super::theme::regular(11.5)).color(t.text_dim)).wrap());
+                for n in &s.notes {
+                    ui.add(egui::Label::new(egui::RichText::new(n).font(super::theme::regular(11.5)).color(t.text_dim)).wrap());
+                }
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button(egui::RichText::new(format!("{} {}", ic::FILE_ARROW_DOWN, i18n::t("Estrai il documento…"))).font(super::theme::regular(12.5))).clicked() {
+                        act = Some(DocAction::ExtractSigned);
+                    }
+                    if ui.button(egui::RichText::new(i18n::t("Chiudi")).font(super::theme::regular(12.5))).clicked() {
+                        close = true;
+                    }
+                });
+            });
+        self.docui.signed_info = open && !close;
+        if let Some(a) = act {
+            actions.push(Action::Doc(a));
         }
     }
 
@@ -978,6 +1078,13 @@ impl App {
             if let Some(d) = self.docui.doc.as_ref().filter(|_| board) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let n = d.pages.len();
+                    if let Some(s) = &d.signed {
+                        // il documento è venuto da un .p7m: chi l'ha firmato, un clic
+                        let tip = format!("{} {}", i18n::t("Documento firmato digitalmente: chi, quando e se la firma è integra"), s.signer);
+                        if super::widgets::icon_button(ui, ic::SEAL_CHECK, &tip, vec2(24.0, 22.0), true).clicked() {
+                            actions.push(doc(DocAction::SignedInfo));
+                        }
+                    }
                     if super::widgets::icon_button(ui, ic::CARET_DOWN, "Pagina successiva (PagGiù)", vec2(24.0, 22.0), d.current + 1 < n).clicked() {
                         actions.push(doc(DocAction::Page(d.current + 1)));
                     }

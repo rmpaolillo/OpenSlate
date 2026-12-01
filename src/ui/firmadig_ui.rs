@@ -167,7 +167,7 @@ impl App {
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 if f.doc.as_ref().is_some_and(|d| d.2 != "pdf") {
-                    ui.label(i18n::t("Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina e per aprirlo serve un lettore di .p7m (Aruba Sign, Dike…). Ad Aruba va solo l'impronta del documento, non il file."));
+                    ui.label(i18n::t("Firma CAdES con la tua firma remota Aruba: il documento diventa un file .p7m, con dentro il documento e la firma. La firma non si vede sulla pagina; per rileggerlo basta aprirlo in OpenSlate (trascinalo sulla finestra, o Cmd+O), che estrae il documento e dice chi l'ha firmato. Ad Aruba va solo l'impronta del documento, non il file."));
                 } else {
                     ui.label(i18n::t("Firma PAdES con la tua firma remota Aruba. Ad Aruba va solo l'impronta del documento, non il file. Fallo per ultimo: dopo la firma digitale il PDF non va più modificato."));
                 }

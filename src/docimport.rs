@@ -17,6 +17,8 @@ use std::sync::Arc;
 /// Estensioni accettate (per il dialogo «Apri»).
 pub const EXTENSIONS: &[&str] = &[
     "pdf", "doc", "docx", "odt", "rtf", "txt", "md", "markdown", "html", "htm", "svg", "svgz", "png", "jpg", "jpeg", "webp", "tif", "tiff", "bmp", "gif",
+    // un file firmato digitalmente (CAdES): dentro c'è il documento, si estrae all'apertura
+    "p7m",
 ];
 
 /// Un PDF da importare così com'è (gli altri formati li aprono i motori Craft).

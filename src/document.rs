@@ -76,10 +76,12 @@ pub struct Document {
     pub extra: Vec<Vec<Stroke>>,
     /// La geometria in cui sono scritti i tratti (vedi `docstore`).
     pub pad: Option<PadGeom>,
+    /// Il documento è venuto da un file firmato digitalmente (`.p7m`): chi l'ha firmato.
+    pub signed: Option<SignedDoc>,
 }
 
 pub use crate::docstore::DocSummary;
-use crate::docstore::{DocFmt, PadGeom};
+use crate::docstore::{DocFmt, PadGeom, SignedDoc};
 
 pub use crate::pagegeom::fit_rect;
 
@@ -91,8 +93,31 @@ impl Document {
         let id = crate::docstore::new_id(Path::new(DOC_DIR), &stem, &now);
         let dir = Path::new(DOC_DIR).join(&id);
         std::fs::create_dir_all(&dir)?;
+        let mut tmp = None;
         let result = (|| -> Result<Document> {
             let pdf = dir.join("source.pdf");
+            // un file firmato digitalmente (.p7m): dentro c'è il documento, la busta resta
+            // accanto (è l'originale); il documento si estrae in un file di passaggio
+            let mut signed = None;
+            let mut extracted = None;
+            if crate::cades::is_p7m(input) {
+                let opened = crate::cades::open(&std::fs::read(input)?)?;
+                let t = std::env::temp_dir().join(format!("openslate-p7m-{id}.{}", crate::cades::inner_ext(&opened.content)));
+                std::fs::write(&t, &opened.content)?;
+                std::fs::copy(input, dir.join("source.p7m"))?;
+                tmp = Some(t.clone());
+                extracted = Some(t);
+                signed = Some(SignedDoc {
+                    signer: opened.signer,
+                    issuer: opened.issuer,
+                    when: opened.when,
+                    intact: opened.intact,
+                    valid_at_signing: opened.valid_at_signing,
+                    validity: opened.certificate_validity,
+                    notes: opened.notes,
+                });
+            }
+            let input = extracted.as_deref().unwrap_or(input);
             // Word e testi (Markdown, .txt, .html): pagine impaginate da WordCraft
             // (un Word si firma e si salva in Word; un testo firmato diventa PDF)
             let mut original = None;
@@ -143,11 +168,15 @@ impl Document {
                 original,
                 extra: Vec::new(),
                 pad: None,
+                signed,
             };
             doc.load_pages(None)?;
             doc.save()?;
             Ok(doc)
         })();
+        if let Some(t) = tmp {
+            let _ = std::fs::remove_file(t);
+        }
         if result.is_err() {
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -156,6 +185,20 @@ impl Document {
 
     pub fn source_pdf(&self) -> PathBuf {
         self.dir.join("source.pdf")
+    }
+
+    /// Il documento com'era prima della firma digitale (`.p7m`): il file in
+    /// [`Document::original`], o il PDF per un PDF firmato.
+    pub fn signed_source(&self) -> Option<PathBuf> {
+        if self.signed.is_none() {
+            return None;
+        }
+        Some(self.dir.join(self.original.as_deref().unwrap_or("source.pdf")))
+    }
+
+    /// L'estensione di [`Document::signed_source`].
+    pub fn signed_source_ext(&self) -> String {
+        self.original.as_deref().and_then(|o| o.rsplit_once('.')).map_or_else(|| "pdf".into(), |(_, e)| e.to_ascii_lowercase())
     }
 
     /// Testo di tutto il documento per la chat AI (vedi [`text_of`]).
@@ -239,6 +282,7 @@ impl Document {
             current: f.current,
             original: f.original,
             extra: f.extra.into_iter().map(strokes_from_fmt).collect(),
+            signed: f.signed,
         };
         doc.load_pages(Some(f.pages.into_iter().map(strokes_from_fmt).collect()))?;
         Ok(doc)
@@ -254,6 +298,7 @@ impl Document {
             pages: self.pages.iter().map(|p| strokes_to_fmt(&p.strokes)).collect(),
             extra: self.extra.iter().map(|p| strokes_to_fmt(p)).collect(),
             pad: self.pad,
+            signed: self.signed.clone(),
         };
         let tmp = self.dir.join(".doc.json.tmp");
         std::fs::write(&tmp, serde_json::to_string(&f)?)?;

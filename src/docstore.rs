@@ -124,6 +124,24 @@ impl PadGeom {
     }
 }
 
+/// Un documento arrivato da un file firmato digitalmente (`.p7m`): chi l'ha
+/// firmato e com'è andata la verifica (vedi `crate::cades::open`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SignedDoc {
+    pub signer: String,
+    pub issuer: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<String>,
+    pub intact: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid_at_signing: Option<bool>,
+    /// Dal quando al quando il certificato era valido.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub validity: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct DocFmt {
     pub version: u32,
@@ -134,6 +152,9 @@ pub struct DocFmt {
     /// Il file di partenza accanto a `source.pdf` (None = era un PDF).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original: Option<String>,
+    /// Il documento è venuto da un `.p7m`: chi l'ha firmato (la busta è `source.p7m`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed: Option<SignedDoc>,
     pub pages: Vec<Vec<InkFmt>>,
     /// Inchiostro delle pagine che non ci sono più.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -298,7 +319,7 @@ mod tests {
         assert!(id.ends_with("-Contratto-2026-3"));
         let dir = root.join(&id);
         std::fs::create_dir_all(&dir).unwrap();
-        let f = DocFmt { version: 1, title: "Contratto".into(), created: "2026-11-12 09:00:00".into(), current: 0, original: None, pages: vec![vec![]], extra: vec![], pad: None };
+        let f = DocFmt { version: 1, title: "Contratto".into(), created: "2026-11-12 09:00:00".into(), current: 0, original: None, signed: None, pages: vec![vec![]], extra: vec![], pad: None };
         write(&dir, &f).unwrap();
         assert_eq!(list(&root).len(), 1);
         assert_ne!(new_id(&root, "Contratto 2026/3", &now), id);

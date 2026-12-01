@@ -2593,6 +2593,7 @@ impl eframe::App for App {
         self.quit_window(ctx);
         self.stamp_window(ctx, &mut actions);
         self.firma_window(ctx, &mut actions);
+        self.signed_window(ctx, &mut actions);
         self.palette_ui(ctx, &mut actions);
         self.place_pages(ctx);
 
