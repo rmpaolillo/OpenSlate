@@ -1,10 +1,10 @@
 //! Documenti sulla lavagna: import (anche trascinando il file sulla finestra),
 //! pagine come sfondo, firma registrata e posizionabile, PDF firmato.
 
-use crate::i18n;
 use super::{file_stem, Action, App};
 use crate::document::{self, Document};
 use crate::export;
+use crate::i18n;
 use crate::scene::{PageBg, PageGeom, Scene};
 use crate::signature::Signature;
 use crate::stroke::Stroke;
@@ -28,7 +28,11 @@ pub(super) enum Placing {
     /// Un timbro aziendale (`saved`: quale dell'elenco, per ricordarne le regolazioni).
     /// `start`: com'era comparso (già con le piccole variazioni di ogni
     /// timbrata), per salvare solo quello che l'utente cambia a mano.
-    Seal { spec: crate::stamp::StampSpec, saved: Option<usize>, start: crate::stamp::StampStyle },
+    Seal {
+        spec: crate::stamp::StampSpec,
+        saved: Option<usize>,
+        start: crate::stamp::StampStyle,
+    },
 }
 
 /// Firma o timbro in corso di posizionamento.
@@ -86,7 +90,10 @@ pub(super) struct DocUi {
 /// Immagini delle pagine: lineari e con le mipmap, così rimpicciolite non
 /// perdono pezzi delle lettere (senza mipmap il testo fine si sgrana).
 fn page_tex_options() -> egui::TextureOptions {
-    egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR }
+    egui::TextureOptions {
+        mipmap_mode: Some(egui::TextureFilter::Linear),
+        ..egui::TextureOptions::LINEAR
+    }
 }
 
 /// Lato massimo (pixel) della parte nitida della pagina.
@@ -154,7 +161,10 @@ pub(super) enum DocAction {
     /// Regola il timbro che si sta posando.
     Seal(super::timbro_ui::SealEdit),
     /// Colore (Some(None) = quello originale) o intensità della firma che si sta posando.
-    SigLook { color: Option<Option<crate::stroke::Rgb>>, intensity: Option<f32> },
+    SigLook {
+        color: Option<Option<crate::stroke::Rgb>>,
+        intensity: Option<f32>,
+    },
     /// La finestra dei timbri (su quale).
     StampWindow(Option<usize>),
     OpenLastExport,
@@ -189,11 +199,15 @@ impl App {
         self.docui.importing = true;
         self.status = format!(
             "Importo «{}»…",
-            path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+            path.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
         );
         let tx = self.docui.import_tx.clone();
         std::thread::spawn(move || {
-            let r = crate::platform::guarded(|| Document::import(&path).map_err(|e| format!("{e:#}"))).and_then(|r| r);
+            let r =
+                crate::platform::guarded(|| Document::import(&path).map_err(|e| format!("{e:#}")))
+                    .and_then(|r| r);
             let _ = tx.send(r);
         });
     }
@@ -237,7 +251,12 @@ impl App {
     /// Il telefono ha cambiato dei documenti: quello aperto si riapre (se qui
     /// non ci sono tratti ancora da salvare), quelli tolti si chiudono.
     pub(super) fn docs_changed_by_phone(&mut self) {
-        self.docui.tabs.retain(|(id, _)| std::path::Path::new(crate::document::DOC_DIR).join(id).join("doc.json").exists());
+        self.docui.tabs.retain(|(id, _)| {
+            std::path::Path::new(crate::document::DOC_DIR)
+                .join(id)
+                .join("doc.json")
+                .exists()
+        });
         let Some(d) = &self.docui.doc else { return };
         let (id, cur) = (d.id.clone(), d.current);
         if !d.dir.join("doc.json").exists() {
@@ -286,8 +305,21 @@ impl App {
         // load_page, non show_page: la lavagna attuale non va copiata nel documento.
         self.load_page(cur);
         self.mode = super::Mode::Board;
-        let pagine = if n == 1 { "1 pagina".to_string() } else { format!("{n} pagine") };
-        let salva = if self.docui.doc.as_ref().is_some_and(|d| d.original.is_some()) { "Salva Word" } else { "Salva PDF" };
+        let pagine = if n == 1 {
+            "1 pagina".to_string()
+        } else {
+            format!("{n} pagine")
+        };
+        let salva = if self
+            .docui
+            .doc
+            .as_ref()
+            .is_some_and(|d| d.original.is_some())
+        {
+            "Salva Word"
+        } else {
+            "Salva PDF"
+        };
         self.status = format!("«{title}» ({pagine}): scrivi e firma sul pad, compare sul documento. Poi «{salva}» (scheda Documento o Cmd+Shift+S).");
         // Pad non collegato: prova a collegarlo da solo.
         if !self.live_on {
@@ -316,7 +348,8 @@ impl App {
                 self.docui.detail_want = None;
                 self.load_page(cur);
                 self.set_chat_context_from_doc();
-                self.status = "Documento aggiornato dalla chat AI (si può annullare dalla chat).".into();
+                self.status =
+                    "Documento aggiornato dalla chat AI (si può annullare dalla chat).".into();
             }
             Err(e) => self.status = format!("⚠ documento modificato dalla chat: {e:#}"),
         }
@@ -357,10 +390,14 @@ impl App {
             return;
         };
         if d.dir != p.dir {
-            self.status = "La chat ha proposto una firma per un altro documento: riaprilo e richiedila.".into();
+            self.status =
+                "La chat ha proposto una firma per un altro documento: riaprilo e richiedila."
+                    .into();
             return;
         }
-        let Some(page) = d.pages.get(p.spot.page) else { return };
+        let Some(page) = d.pages.get(p.spot.page) else {
+            return;
+        };
         let g = self.hub.lock().geom();
         let (dw, dh) = page.pdf.display_size();
         let page_rect = crate::document::fit_rect(dw, dh, g.w, g.h);
@@ -373,9 +410,25 @@ impl App {
             let mut spec = self.stampui.list[i].spec.clone();
             spec.style = crate::stamp::jitter(&spec.style);
             let start = spec.style.clone();
-            let r = signspot::place(&p.spot, page_rect, crate::stamp::natural_rect(&spec, &g, 0.5, 0.5), 0.5);
+            let r = signspot::place(
+                &p.spot,
+                page_rect,
+                crate::stamp::natural_rect(&spec, &g, 0.5, 0.5),
+                0.5,
+            );
             seal_rect = Some(r);
-            self.docui.proposed.push_back((p.spot.page, Stamp { what: Placing::Seal { spec, saved: Some(i), start }, rect: r, drag: None }));
+            self.docui.proposed.push_back((
+                p.spot.page,
+                Stamp {
+                    what: Placing::Seal {
+                        spec,
+                        saved: Some(i),
+                        start,
+                    },
+                    rect: r,
+                    drag: None,
+                },
+            ));
         }
         if p.sign && p.spot.kind != What::Timbro {
             let Some(sig) = self.docui.signature.clone() else {
@@ -386,16 +439,44 @@ impl App {
             if let Some(sr) = seal_rect {
                 r = signspot::over_stamp(sr, r, page_rect);
             }
-            self.docui.proposed.push_back((p.spot.page, Stamp { what: Placing::Sig(sig), rect: r, drag: None }));
+            self.docui.proposed.push_back((
+                p.spot.page,
+                Stamp {
+                    what: Placing::Sig(sig),
+                    rect: r,
+                    drag: None,
+                },
+            ));
         }
         if let Some(ds) = &p.date {
             // «data e luogo» con la città e l'inchiostro del timbro (o solo la data)
-            let base = p.stamp.and_then(|i| self.stampui.list.get(i)).or(self.stampui.list.first()).map(|t| t.spec.clone()).unwrap_or_default();
+            let base = p
+                .stamp
+                .and_then(|i| self.stampui.list.get(i))
+                .or(self.stampui.list.first())
+                .map(|t| t.spec.clone())
+                .unwrap_or_default();
             let mut spec = crate::stamp::date_place_today(&base);
             spec.style = crate::stamp::jitter(&spec.style);
             let start = spec.style.clone();
-            let r = signspot::place(ds, page_rect, crate::stamp::natural_rect(&spec, &g, 0.5, 0.5), 0.4);
-            self.docui.proposed.push_back((ds.page, Stamp { what: Placing::Seal { spec, saved: None, start }, rect: r, drag: None }));
+            let r = signspot::place(
+                ds,
+                page_rect,
+                crate::stamp::natural_rect(&spec, &g, 0.5, 0.5),
+                0.4,
+            );
+            self.docui.proposed.push_back((
+                ds.page,
+                Stamp {
+                    what: Placing::Seal {
+                        spec,
+                        saved: None,
+                        start,
+                    },
+                    rect: r,
+                    drag: None,
+                },
+            ));
         }
         if self.docui.stamp.is_none() {
             self.next_proposed();
@@ -404,7 +485,9 @@ impl App {
 
     /// Mette in prova la prossima firma o il prossimo timbro proposti dalla chat.
     fn next_proposed(&mut self) {
-        let Some((page, st)) = self.docui.proposed.pop_front() else { return };
+        let Some((page, st)) = self.docui.proposed.pop_front() else {
+            return;
+        };
         if self.docui.doc.as_ref().is_some_and(|d| d.current != page) {
             self.show_page(page);
         }
@@ -446,7 +529,13 @@ impl App {
                 Err(e) => self.status = format!("⚠ Import: {e}"),
             }
         }
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        let dropped: Vec<PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .collect()
+        });
         if let Some(p) = dropped.into_iter().next() {
             self.start_import(p);
         }
@@ -466,7 +555,10 @@ impl App {
                 if let Some(p) = d.pages.get(d.current) {
                     let (dw, dh) = p.pdf.display_size();
                     let r = document::fit_rect(dw, dh, g.w, g.h);
-                    if r.iter().zip(bg.rect.iter()).any(|(a, b)| (a - b).abs() > 1e-4) {
+                    if r.iter()
+                        .zip(bg.rect.iter())
+                        .any(|(a, b)| (a - b).abs() > 1e-4)
+                    {
                         if let Some(bg) = &mut s.bg {
                             bg.rect = r;
                         }
@@ -503,12 +595,23 @@ impl App {
         let chart = bg.is_chart();
         if hl.is_empty() || detail.is_some() || chart {
             let tex = self.bg_texture(ctx, &bg)?;
-            return Some(super::BgImage { tex, paper: chart, rect: bg.rect, baked: false, keep: None, detail });
+            return Some(super::BgImage {
+                tex,
+                paper: chart,
+                rect: bg.rect,
+                baked: false,
+                keep: None,
+                detail,
+            });
         }
         // Firma delle evidenziature: se cambiano, si rifà l'immagine.
         let mut h: u64 = 1469598103934665603;
         for st in &hl {
-            for v in [st.points.len() as u64, st.points[0].x.to_bits() as u64, st.points.last().unwrap().y.to_bits() as u64] {
+            for v in [
+                st.points.len() as u64,
+                st.points[0].x.to_bits() as u64,
+                st.points.last().unwrap().y.to_bits() as u64,
+            ] {
                 h = (h ^ v).wrapping_mul(1099511628211);
             }
         }
@@ -525,7 +628,14 @@ impl App {
             }
         }
         if let Some(t) = self.docui.tex.get(&key) {
-            return Some(super::BgImage { tex: t.id(), paper: false, rect: [0.0, 0.0, 1.0, 1.0], baked: true, keep, detail: None });
+            return Some(super::BgImage {
+                tex: t.id(),
+                paper: false,
+                rect: [0.0, 0.0, 1.0, 1.0],
+                baked: true,
+                keep,
+                detail: None,
+            });
         }
         // Non ancora pronta: la prepara in un thread; intanto evidenziature
         // trasparenti disegnate sopra la pagina.
@@ -535,17 +645,31 @@ impl App {
             let ctx2 = ctx.clone();
             let bg2 = bg.clone();
             std::thread::spawn(move || {
-                let d = crate::stroke::Drawing { strokes: hl, width: dims.0, height: dims.1 };
+                let d = crate::stroke::Drawing {
+                    strokes: hl,
+                    width: dims.0,
+                    height: dims.1,
+                };
                 let mut page = crate::scene::Page::from_drawing(&d, view);
                 page.bg = Some(bg2);
                 if let Ok((w, hgt, px)) = export::page_to_rgba(&page, 2200) {
-                    let _ = tx.send((key, egui::ColorImage::from_rgba_premultiplied([w, hgt], &px)));
+                    let _ = tx.send((
+                        key,
+                        egui::ColorImage::from_rgba_premultiplied([w, hgt], &px),
+                    ));
                     ctx2.request_repaint();
                 }
             });
         }
         let tex = self.bg_texture(ctx, &bg)?;
-        Some(super::BgImage { tex, paper: false, rect: bg.rect, baked: false, keep: None, detail: None })
+        Some(super::BgImage {
+            tex,
+            paper: false,
+            rect: bg.rect,
+            baked: false,
+            keep: None,
+            detail: None,
+        })
     }
 
     /// La parte visibile della pagina disegnata alla risoluzione dello
@@ -553,15 +677,27 @@ impl App {
     /// PDF): il testo resta nitido a ogni ingrandimento. Si ridisegna quando
     /// zoom e scorrimento si fermano; intanto resta quella di prima.
     /// Ritorna (immagine, zona della pagina del documento in frazioni).
-    fn detail_tile(&mut self, ctx: &egui::Context, bg: &PageBg) -> Option<(egui::TextureId, [f32; 4], f32)> {
+    fn detail_tile(
+        &mut self,
+        ctx: &egui::Context,
+        bg: &PageBg,
+    ) -> Option<(egui::TextureId, [f32; 4], f32)> {
         let d = self.docui.doc.as_ref()?;
         let page = d.current;
         if bg.key != format!("{}-{}", d.id, page) {
             return None;
         }
-        if self.docui.renderer.as_ref().is_none_or(|(id, _)| *id != d.id) {
+        if self
+            .docui
+            .renderer
+            .as_ref()
+            .is_none_or(|(id, _)| *id != d.id)
+        {
             let ctx2 = ctx.clone();
-            let r = crate::docrender::Renderer::start(d.dir.clone(), d.original.clone(), move || ctx2.request_repaint());
+            let r =
+                crate::docrender::Renderer::start(d.dir.clone(), d.original.clone(), move || {
+                    ctx2.request_repaint()
+                });
             self.docui.renderer = Some((d.id.clone(), r));
             self.docui.detail = None;
             self.docui.detail_pending = false;
@@ -572,8 +708,13 @@ impl App {
             match r {
                 Ok(done) => {
                     let img = egui::ColorImage::from_rgba_premultiplied(done.size, &done.rgba);
-                    let tex = ctx.load_texture(format!("doc-detail-{}", done.key), img, egui::TextureOptions::LINEAR);
-                    self.docui.detail = Some((done.key, done.page, done.region, tex, Instant::now()));
+                    let tex = ctx.load_texture(
+                        format!("doc-detail-{}", done.key),
+                        img,
+                        egui::TextureOptions::LINEAR,
+                    );
+                    self.docui.detail =
+                        Some((done.key, done.page, done.region, tex, Instant::now()));
                 }
                 Err(e) => tracing::warn!("pagina nitida: {e}"),
             }
@@ -599,19 +740,28 @@ impl App {
         // ci cade sopra pixel per pixel, senza essere ricampionata
         let vis = doc_rect.intersect(self.docui.last_view);
         let snap = |v: f32| (v * ppp).round() / ppp;
-        let vis = egui::Rect::from_min_max(egui::pos2(snap(vis.min.x), snap(vis.min.y)), egui::pos2(snap(vis.max.x), snap(vis.max.y)))
-            .intersect(doc_rect);
+        let vis = egui::Rect::from_min_max(
+            egui::pos2(snap(vis.min.x), snap(vis.min.y)),
+            egui::pos2(snap(vis.max.x), snap(vis.max.y)),
+        )
+        .intersect(doc_rect);
         if !vis.is_positive() || !doc_rect.is_positive() {
             return shown(&self.docui.detail);
         }
-        let px = [(vis.width() * ppp).round().clamp(1.0, DETAIL_MAX) as u32, (vis.height() * ppp).round().clamp(1.0, DETAIL_MAX) as u32];
+        let px = [
+            (vis.width() * ppp).round().clamp(1.0, DETAIL_MAX) as u32,
+            (vis.height() * ppp).round().clamp(1.0, DETAIL_MAX) as u32,
+        ];
         let region = [
             (vis.min.x - doc_rect.min.x) / doc_rect.width(),
             (vis.min.y - doc_rect.min.y) / doc_rect.height(),
             vis.width() / doc_rect.width(),
             vis.height() / doc_rect.height(),
         ];
-        let key = format!("{}-{page}-{:.4}-{:.4}-{:.4}-{:.4}-{}x{}", d.id, region[0], region[1], region[2], region[3], px[0], px[1]);
+        let key = format!(
+            "{}-{page}-{:.4}-{:.4}-{:.4}-{:.4}-{}x{}",
+            d.id, region[0], region[1], region[2], region[3], px[0], px[1]
+        );
         if self.docui.detail.as_ref().is_some_and(|x| x.0 == key) {
             return shown(&self.docui.detail);
         }
@@ -620,8 +770,18 @@ impl App {
             Some((k, since)) if *k == key => {
                 if since.elapsed() >= Duration::from_millis(120) && !self.docui.detail_pending {
                     self.docui.detail_pending = true;
-                    let page_pt = d.pages.get(page).map(|p| p.pdf.display_size()).unwrap_or((595.0, 842.0));
-                    renderer.request(crate::docrender::Request { key, page, region, px, page_pt });
+                    let page_pt = d
+                        .pages
+                        .get(page)
+                        .map(|p| p.pdf.display_size())
+                        .unwrap_or((595.0, 842.0));
+                    renderer.request(crate::docrender::Request {
+                        key,
+                        page,
+                        region,
+                        px,
+                        page_pt,
+                    });
                 } else {
                     ctx.request_repaint_after(Duration::from_millis(130));
                 }
@@ -635,7 +795,11 @@ impl App {
     }
 
     /// Texture dello sfondo (in cache per pagina).
-    pub(super) fn bg_texture(&mut self, ctx: &egui::Context, bg: &PageBg) -> Option<egui::TextureId> {
+    pub(super) fn bg_texture(
+        &mut self,
+        ctx: &egui::Context,
+        bg: &PageBg,
+    ) -> Option<egui::TextureId> {
         if let Some(t) = self.docui.tex.get(&bg.key) {
             return Some(t.id());
         }
@@ -646,7 +810,10 @@ impl App {
             self.docui.tex.retain(|key, _| key.starts_with(&k));
         }
         let pm = tiny_skia::Pixmap::decode_png(&bg.png).ok()?;
-        let img = egui::ColorImage::from_rgba_premultiplied([pm.width() as usize, pm.height() as usize], pm.data());
+        let img = egui::ColorImage::from_rgba_premultiplied(
+            [pm.width() as usize, pm.height() as usize],
+            pm.data(),
+        );
         let tex = ctx.load_texture(format!("doc-{}", bg.key), img, page_tex_options());
         let id = tex.id();
         self.docui.tex.insert(bg.key.clone(), tex);
@@ -656,7 +823,11 @@ impl App {
     pub(super) fn apply_doc(&mut self, a: DocAction) {
         match a {
             DocAction::OpenDialog => {
-                let picked = super::sysdlg::pick_file(i18n::t("Apri un documento da firmare"), i18n::t("Documenti"), crate::docimport::EXTENSIONS);
+                let picked = super::sysdlg::pick_file(
+                    i18n::t("Apri un documento da firmare"),
+                    i18n::t("Documenti"),
+                    crate::docimport::EXTENSIONS,
+                );
                 if let Some(p) = picked {
                     self.start_import(p);
                 }
@@ -685,8 +856,11 @@ impl App {
                 };
                 let title = format!("Salva il documento firmato ({kind})");
                 let name = format!("{}-firmato", file_stem(&d.title));
-                let Some(dst) = super::savedlg::save_file(&mut self.settings, &title, &name, kind, &ext) else {
-                    self.status = "Salvataggio annullato: il documento e la firma restano qui.".into();
+                let Some(dst) =
+                    super::savedlg::save_file(&mut self.settings, &title, &name, kind, &ext)
+                else {
+                    self.status =
+                        "Salvataggio annullato: il documento e la firma restano qui.".into();
                     return;
                 };
                 let Some(d) = &self.docui.doc else { return };
@@ -700,10 +874,22 @@ impl App {
                 self.status = "Salvo il documento firmato…".into();
                 let tx = self.evt_tx.clone();
                 std::thread::spawn(move || {
-                    let r = crate::document::Document::open_for(&id, crate::document::geom_for(view, &pad)).and_then(|d| d.export_signed(view, &pad, &dst));
+                    let r = crate::document::Document::open_for(
+                        &id,
+                        crate::document::geom_for(view, &pad),
+                    )
+                    .and_then(|d| d.export_signed(view, &pad, &dst));
                     let ev = match r {
-                        Ok(()) => crate::actor::UiEvent::Exported { written: vec![dst], error: None, doc: true },
-                        Err(e) => crate::actor::UiEvent::Exported { written: Vec::new(), error: Some(format!("Salvataggio: {e:#}")), doc: true },
+                        Ok(()) => crate::actor::UiEvent::Exported {
+                            written: vec![dst],
+                            error: None,
+                            doc: true,
+                        },
+                        Err(e) => crate::actor::UiEvent::Exported {
+                            written: Vec::new(),
+                            error: Some(format!("Salvataggio: {e:#}")),
+                            doc: true,
+                        },
                     };
                     let _ = tx.send(ev);
                 });
@@ -716,10 +902,17 @@ impl App {
                     let s = self.hub.lock();
                     (s.view, s.drawing.clone())
                 };
-                self.print_job(title, move |dst| crate::document::Document::open_for(&id, crate::document::geom_for(view, &pad))?.export_print(view, &pad, dst));
+                self.print_job(title, move |dst| {
+                    crate::document::Document::open_for(&id, crate::document::geom_for(view, &pad))?
+                        .export_print(view, &pad, dst)
+                });
             }
             DocAction::Trash(id) => {
-                let title = crate::document::list().into_iter().find(|d| d.id == id).map(|d| d.title).unwrap_or_default();
+                let title = crate::document::list()
+                    .into_iter()
+                    .find(|d| d.id == id)
+                    .map(|d| d.title)
+                    .unwrap_or_default();
                 let msg = crate::i18n::tf(format!("Spostare «{title}» nel cestino dei documenti? Sparisce anche dal telefono collegato; si recupera dalla cartella documents/cestino."));
                 if !super::sysdlg::confirm(crate::i18n::t("Sposta nel cestino"), &msg) {
                     return;
@@ -742,7 +935,9 @@ impl App {
             DocAction::TabBoard => {
                 if self.docui.doc.is_some() {
                     self.close_doc();
-                    self.status = "Lavagna. Il documento resta nella sua scheda: un clic per riaprirlo.".into();
+                    self.status =
+                        "Lavagna. Il documento resta nella sua scheda: un clic per riaprirlo."
+                            .into();
                 }
             }
             DocAction::CloseTab(id) => {
@@ -771,7 +966,9 @@ impl App {
             }
             DocAction::SaveCapture | DocAction::CancelCapture => {
                 let save = matches!(a, DocAction::SaveCapture);
-                let Some((strokes, bg)) = self.docui.capture.take() else { return };
+                let Some((strokes, bg)) = self.docui.capture.take() else {
+                    return;
+                };
                 let (written, view) = {
                     let s = self.hub.lock();
                     (s.drawing.strokes.clone(), s.view)
@@ -814,10 +1011,21 @@ impl App {
                 if r[2] > 0.5 {
                     let k = 0.5 / r[2];
                     r = sig.natural_rect(&g, 0.68, 0.84);
-                    r = [0.68 - r[2] * k / 2.0, 0.84 - r[3] * k / 2.0, r[2] * k, r[3] * k];
+                    r = [
+                        0.68 - r[2] * k / 2.0,
+                        0.84 - r[3] * k / 2.0,
+                        r[2] * k,
+                        r[3] * k,
+                    ];
                 }
-                self.docui.stamp = Some(Stamp { what: Placing::Sig(sig), rect: r, drag: None });
-                self.status = "Trascina la firma dove serve, rotella o angolo per la grandezza, poi Invio.".into();
+                self.docui.stamp = Some(Stamp {
+                    what: Placing::Sig(sig),
+                    rect: r,
+                    drag: None,
+                });
+                self.status =
+                    "Trascina la firma dove serve, rotella o angolo per la grandezza, poi Invio."
+                        .into();
             }
             DocAction::ApplyStamp => {
                 if let Some(st) = self.docui.stamp.take() {
@@ -832,7 +1040,8 @@ impl App {
                             // le regolazioni cambiate a mano restano per la prossima volta,
                             // le variazioni casuali no
                             if let Some(t) = saved.and_then(|i| self.stampui.list.get_mut(i)) {
-                                let keep = crate::stamp::keep_edits(&t.spec.style, &start, &spec.style);
+                                let keep =
+                                    crate::stamp::keep_edits(&t.spec.style, &start, &spec.style);
                                 if keep != t.spec.style {
                                     t.spec.style = keep;
                                     let _ = self.stampui.save();
@@ -848,7 +1057,9 @@ impl App {
                 self.next_proposed();
             }
             DocAction::PlaceSeal(i) => {
-                let Some(t) = self.stampui.list.get(i) else { return };
+                let Some(t) = self.stampui.list.get(i) else {
+                    return;
+                };
                 let mut spec = t.spec.clone();
                 // ogni timbrata un po' diversa, come col tampone vero
                 spec.style = crate::stamp::jitter(&spec.style);
@@ -858,24 +1069,54 @@ impl App {
                 // mai più largo di metà pagina
                 if r[2] > 0.5 {
                     let k = 0.5 / r[2];
-                    r = [0.3 - r[2] * k / 2.0, 0.84 - r[3] * k / 2.0, r[2] * k, r[3] * k];
+                    r = [
+                        0.3 - r[2] * k / 2.0,
+                        0.84 - r[3] * k / 2.0,
+                        r[2] * k,
+                        r[3] * k,
+                    ];
                 }
-                self.docui.stamp = Some(Stamp { what: Placing::Seal { spec, saved: Some(i), start }, rect: r, drag: None });
+                self.docui.stamp = Some(Stamp {
+                    what: Placing::Seal {
+                        spec,
+                        saved: Some(i),
+                        start,
+                    },
+                    rect: r,
+                    drag: None,
+                });
                 self.status = "Trascina il timbro dove serve, rotella o angolo per la grandezza; regola colore, grana e inclinazione nella barra, poi Invio.".into();
             }
             DocAction::PlaceDate(i) => {
-                let base = i.and_then(|i| self.stampui.list.get(i)).or(self.stampui.list.first()).map(|t| t.spec.clone()).unwrap_or_default();
+                let base = i
+                    .and_then(|i| self.stampui.list.get(i))
+                    .or(self.stampui.list.first())
+                    .map(|t| t.spec.clone())
+                    .unwrap_or_default();
                 let mut spec = crate::stamp::date_place_today(&base);
                 spec.style = crate::stamp::jitter(&spec.style);
                 let start = spec.style.clone();
                 let g = self.hub.lock().geom();
                 let r = crate::stamp::natural_rect(&spec, &g, 0.3, 0.84);
-                self.docui.stamp = Some(Stamp { what: Placing::Seal { spec, saved: None, start }, rect: r, drag: None });
+                self.docui.stamp = Some(Stamp {
+                    what: Placing::Seal {
+                        spec,
+                        saved: None,
+                        start,
+                    },
+                    rect: r,
+                    drag: None,
+                });
                 self.status = "Trascina data e luogo dove servono; il testo si cambia nella barra (Data e luogo), poi Invio.".into();
             }
             DocAction::Seal(e) => {
                 let g = self.hub.lock().geom();
-                if let Some(Stamp { what: Placing::Seal { spec, .. }, rect, .. }) = self.docui.stamp.as_mut() {
+                if let Some(Stamp {
+                    what: Placing::Seal { spec, .. },
+                    rect,
+                    ..
+                }) = self.docui.stamp.as_mut()
+                {
                     // stessa grandezza rispetto al timbro vero, stesso centro
                     let before = crate::stamp::natural_rect(spec, &g, 0.5, 0.5);
                     let k = rect[2] / before[2].max(1e-6);
@@ -887,7 +1128,11 @@ impl App {
                 }
             }
             DocAction::SigLook { color, intensity } => {
-                if let Some(Stamp { what: Placing::Sig(sig), .. }) = self.docui.stamp.as_mut() {
+                if let Some(Stamp {
+                    what: Placing::Sig(sig),
+                    ..
+                }) = self.docui.stamp.as_mut()
+                {
                     if let Some(c) = color {
                         sig.color = c;
                     }
@@ -911,20 +1156,37 @@ impl App {
             }
             DocAction::SignedInfo => self.docui.signed_info = !self.docui.signed_info,
             DocAction::ExtractSigned => {
-                let Some(d) = self.docui.doc.as_ref().filter(|d| d.signed.is_some()) else { return };
+                let Some(d) = self.docui.doc.as_ref().filter(|d| d.signed.is_some()) else {
+                    return;
+                };
                 let ext = d.signed_source_ext();
                 let kind = match ext.as_str() {
                     "pdf" => "PDF",
                     "docx" | "doc" => "Documento Word",
                     "odt" => "Documento OpenDocument",
                     "rtf" => "RTF",
-                    e if matches!(e, "png" | "jpg" | "jpeg" | "webp" | "tif" | "tiff" | "bmp" | "gif") => "Immagine",
+                    "png" | "jpg" | "jpeg" | "webp" | "tif" | "tiff" | "bmp" | "gif" => "Immagine",
                     _ => "Documento",
                 };
                 let stem = super::file_stem(&d.title);
-                let Some(dst) = super::savedlg::save_file(&mut self.settings, "Estrai il documento firmato (senza busta)", &stem, kind, &ext) else { return };
-                match d.signed_source().ok_or_else(|| "documento senza originale".to_string()).and_then(|src| std::fs::copy(&src, &dst).map_err(|e| e.to_string())) {
-                    Ok(_) => self.status = format!("{} {}", i18n::t("Documento estratto:"), dst.display()),
+                let Some(dst) = super::savedlg::save_file(
+                    &mut self.settings,
+                    "Estrai il documento firmato (senza busta)",
+                    &stem,
+                    kind,
+                    &ext,
+                ) else {
+                    return;
+                };
+                match d
+                    .signed_source()
+                    .ok_or_else(|| "documento senza originale".to_string())
+                    .and_then(|src| std::fs::copy(&src, &dst).map_err(|e| e.to_string()))
+                {
+                    Ok(_) => {
+                        self.status =
+                            format!("{} {}", i18n::t("Documento estratto:"), dst.display())
+                    }
                     Err(e) => self.status = format!("⚠ {e}"),
                 }
             }
@@ -938,7 +1200,9 @@ impl App {
         if !self.docui.signed_info {
             return;
         }
-        let Some(d) = self.docui.doc.as_ref().filter(|d| d.signed.is_some()) else { return };
+        let Some(d) = self.docui.doc.as_ref().filter(|d| d.signed.is_some()) else {
+            return;
+        };
         let s = d.signed.clone().unwrap();
         let t = Tokens::get(ctx);
         let mut open = true;
@@ -1138,7 +1402,9 @@ impl App {
     /// la pagina non si sposta né si ingrandisce).
     pub(super) fn stamp_input(&mut self, ui: &egui::Ui, resp: &egui::Response) -> bool {
         let page = self.docui.last_page;
-        let Some(st) = self.docui.stamp.as_ref() else { return false };
+        let Some(st) = self.docui.stamp.as_ref() else {
+            return false;
+        };
         if !page.is_positive() {
             return false;
         }
@@ -1147,7 +1413,9 @@ impl App {
         let st = self.docui.stamp.as_mut().unwrap();
         if resp.drag_started() {
             // dove è stato premuto il tasto (non dove si trova ora il puntatore)
-            let origin = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
+            let origin = ui
+                .input(|i| i.pointer.press_origin())
+                .or(resp.interact_pointer_pos());
             st.drag = origin.and_then(|p| {
                 if handle.contains(p) {
                     Some(Drag::Resize)
@@ -1181,7 +1449,9 @@ impl App {
             }
             return true;
         }
-        let Some(hover) = resp.hover_pos() else { return st.drag.is_some() };
+        let Some(hover) = resp.hover_pos() else {
+            return st.drag.is_some();
+        };
         if !(srect.expand(6.0).contains(hover) || handle.contains(hover)) {
             return st.drag.is_some();
         }
@@ -1194,8 +1464,16 @@ impl App {
         let mut k = 1.0_f32;
         for e in ui.input(|i| i.events.clone()) {
             match e {
-                egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta, .. } => k *= 1.1_f32.powf(delta.y),
-                egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, .. } => k *= (delta.y / 300.0).exp(),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Line,
+                    delta,
+                    ..
+                } => k *= 1.1_f32.powf(delta.y),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta,
+                    ..
+                } => k *= (delta.y / 300.0).exp(),
                 egui::Event::Zoom(f) => k *= f,
                 _ => {}
             }
@@ -1218,32 +1496,59 @@ impl App {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
                 let swatch = |ui: &mut egui::Ui, c: egui::Color32, on: bool| {
-                    let (r, resp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
+                    let (r, resp) =
+                        ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
                     ui.painter().circle_filled(r.center(), 7.0, c);
                     if on {
-                        ui.painter().circle_stroke(r.center(), 8.5, egui::Stroke::new(2.0, ui.visuals().strong_text_color()));
+                        ui.painter().circle_stroke(
+                            r.center(),
+                            8.5,
+                            egui::Stroke::new(2.0, ui.visuals().strong_text_color()),
+                        );
                     }
                     resp
                 };
                 for row in crate::signature::INKS.chunks(7) {
                     ui.horizontal(|ui| {
                         for (name, c) in row {
-                            if swatch(ui, egui::Color32::from_rgb(c[0], c[1], c[2]), sig.color == Some(*c)).on_hover_text(crate::i18n::t(name)).clicked() {
+                            if swatch(
+                                ui,
+                                egui::Color32::from_rgb(c[0], c[1], c[2]),
+                                sig.color == Some(*c),
+                            )
+                            .on_hover_text(crate::i18n::t(name))
+                            .clicked()
+                            {
                                 actions.push(look(Some(Some(*c)), None));
                             }
                         }
                     });
                 }
                 ui.horizontal(|ui| {
-                    if ui.selectable_label(sig.color.is_none(), egui::RichText::new(crate::i18n::t("Come l'hai scritta")).size(11.0)).clicked() {
+                    if ui
+                        .selectable_label(
+                            sig.color.is_none(),
+                            egui::RichText::new(crate::i18n::t("Come l'hai scritta")).size(11.0),
+                        )
+                        .clicked()
+                    {
                         actions.push(look(Some(None), None));
                     }
                     ui.spacing_mut().slider_width = 90.0;
                     ui.label(egui::RichText::new(crate::i18n::t("Intensità")).size(11.0));
                     let mut x = sig.intensity * 100.0;
                     if ui
-                        .add(egui::Slider::new(&mut x, crate::signature::MIN_INTENSITY * 100.0..=100.0).suffix(" %").fixed_decimals(0))
-                        .on_hover_text(crate::i18n::t("Più bassa, tratto più chiaro e sottile, come una penna che scarica"))
+                        .add(
+                            egui::Slider::new(
+                                &mut x,
+                                crate::signature::MIN_INTENSITY * 100.0..=100.0,
+                            )
+                            .suffix(" %")
+                            .fixed_decimals(0),
+                        )
+                        .on_hover_text(crate::i18n::t(
+                            "Più bassa, tratto più chiaro e sottile, come una penna che scarica",
+                        ))
                         .changed()
                     {
                         actions.push(look(None, Some(x / 100.0)));
@@ -1253,7 +1558,15 @@ impl App {
         });
     }
 
-    fn paint_sig(&self, painter: &egui::Painter, page: egui::Rect, r: egui::Rect, sig: &Signature, st: &Stamp, g: &PageGeom) {
+    fn paint_sig(
+        &self,
+        painter: &egui::Painter,
+        page: egui::Rect,
+        r: egui::Rect,
+        sig: &Signature,
+        st: &Stamp,
+        g: &PageGeom,
+    ) {
         let scale = st.rect[3] / (sig.h / g.h);
         for s in &sig.inked() {
             let col = egui::Color32::from_rgb(s.color[0], s.color[1], s.color[2]);
@@ -1261,7 +1574,12 @@ impl App {
             let pts: Vec<egui::Pos2> = s
                 .points
                 .iter()
-                .map(|p| egui::pos2(r.left() + p.x / sig.w * r.width(), r.top() + p.y / sig.h * r.height()))
+                .map(|p| {
+                    egui::pos2(
+                        r.left() + p.x / sig.w * r.width(),
+                        r.top() + p.y / sig.h * r.height(),
+                    )
+                })
                 .collect();
             if pts.len() == 1 {
                 painter.circle_filled(pts[0], w * 0.6, col);
@@ -1272,13 +1590,23 @@ impl App {
     }
 
     /// Disegna sopra la pagina: firma da posizionare, avviso di registrazione.
-    pub(super) fn paint_doc_overlay(&self, painter: &egui::Painter, page: egui::Rect, scene: &Scene) {
+    pub(super) fn paint_doc_overlay(
+        &self,
+        painter: &egui::Painter,
+        page: egui::Rect,
+        scene: &Scene,
+    ) {
         if let Some(st) = &self.docui.stamp {
             let r = self.stamp_screen_rect(st);
             let g = scene.geom();
             match &st.what {
                 Placing::Seal { spec, .. } => {
-                    let uv = [st.rect[0], st.rect[1], st.rect[0] + st.rect[2], st.rect[1] + st.rect[3]];
+                    let uv = [
+                        st.rect[0],
+                        st.rect[1],
+                        st.rect[0] + st.rect[2],
+                        st.rect[1] + st.rect[3],
+                    ];
                     super::timbro_ui::paint_placed(painter, page, spec, uv, 0);
                 }
                 Placing::Sig(sig) => self.paint_sig(painter, page, r, sig, st, &g),
@@ -1291,13 +1619,26 @@ impl App {
                 (b.right_bottom(), b.left_bottom()),
                 (b.left_bottom(), b.left_top()),
             ] {
-                painter.add(egui::Shape::dashed_line(&[a, c], egui::Stroke::new(1.5_f32, accent), 6.0, 4.0));
+                painter.add(egui::Shape::dashed_line(
+                    &[a, c],
+                    egui::Stroke::new(1.5_f32, accent),
+                    6.0,
+                    4.0,
+                ));
             }
-            painter.rect_filled(egui::Rect::from_center_size(r.max, egui::vec2(12.0, 12.0)), 2.0, accent);
+            painter.rect_filled(
+                egui::Rect::from_center_size(r.max, egui::vec2(12.0, 12.0)),
+                2.0,
+                accent,
+            );
         }
         if self.docui.capture.is_some() {
             let text = format!("{} FIRMA SUL PAD", ic::SIGNATURE);
-            let galley = painter.layout_no_wrap(i18n::tf(text), egui::FontId::proportional(20.0), egui::Color32::WHITE);
+            let galley = painter.layout_no_wrap(
+                i18n::tf(text),
+                egui::FontId::proportional(20.0),
+                egui::Color32::WHITE,
+            );
             let pos = egui::pos2(page.center().x - galley.size().x / 2.0, page.top() + 16.0);
             let r = egui::Rect::from_min_size(pos, galley.size()).expand2(egui::vec2(12.0, 6.0));
             painter.rect_filled(r, 6.0, egui::Color32::from_rgb(40, 110, 220));

@@ -47,7 +47,12 @@ fn join_pages(pages: &[String], max: usize) -> String {
     for (i, p) in pages.iter().enumerate() {
         let part = format!("--- Pagina {} ---\n{}\n\n", i + 1, p.trim());
         if out.len() + part.len() > max && i > 0 {
-            out.push_str(&format!("[… testo troncato: mancano le pagine {}–{} su {}]\n", i + 1, pages.len(), pages.len()));
+            out.push_str(&format!(
+                "[… testo troncato: mancano le pagine {}–{} su {}]\n",
+                i + 1,
+                pages.len(),
+                pages.len()
+            ));
             break;
         }
         out.push_str(&part);
@@ -88,7 +93,11 @@ pub use crate::pagegeom::fit_rect;
 impl Document {
     /// Importa un file: conversione in PDF e disegno delle pagine.
     pub fn import(input: &Path) -> Result<Document> {
-        let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("documento").to_string();
+        let stem = input
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("documento")
+            .to_string();
         let now = chrono::Local::now();
         let id = crate::docstore::new_id(Path::new(DOC_DIR), &stem, &now);
         let dir = Path::new(DOC_DIR).join(&id);
@@ -102,7 +111,10 @@ impl Document {
             let mut extracted = None;
             if crate::cades::is_p7m(input) {
                 let opened = crate::cades::open(&std::fs::read(input)?)?;
-                let t = std::env::temp_dir().join(format!("openslate-p7m-{id}.{}", crate::cades::inner_ext(&opened.content)));
+                let t = std::env::temp_dir().join(format!(
+                    "openslate-p7m-{id}.{}",
+                    crate::cades::inner_ext(&opened.content)
+                ));
                 std::fs::write(&t, &opened.content)?;
                 std::fs::copy(input, dir.join("source.p7m"))?;
                 tmp = Some(t.clone());
@@ -122,7 +134,11 @@ impl Document {
             // (un Word si firma e si salva in Word; un testo firmato diventa PDF)
             let mut original = None;
             if crate::wordsign::is_word(input) {
-                let ext = input.extension().and_then(|e| e.to_str()).unwrap_or("docx").to_ascii_lowercase();
+                let ext = input
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("docx")
+                    .to_ascii_lowercase();
                 let name = format!("source.{ext}");
                 std::fs::copy(input, dir.join(&name))?;
                 // un Markdown si porta dietro le sue figure (stessi nomi, accanto)
@@ -143,13 +159,21 @@ impl Document {
             // foto (PNG, JPEG…): PhotoCraft; SVG: VectorCraft (si firma e si salva
             // nel formato dell'immagine)
             if crate::rasign::is_raster(input) {
-                let ext = input.extension().and_then(|e| e.to_str()).unwrap_or("png").to_ascii_lowercase();
+                let ext = input
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("png")
+                    .to_ascii_lowercase();
                 let name = format!("source.{ext}");
                 std::fs::copy(input, dir.join(&name))?;
                 crate::rasign::to_pdf(&dir.join(&name), &pdf)?;
                 original = Some(name);
             } else if crate::vecsign::is_image(input) {
-                let ext = input.extension().and_then(|e| e.to_str()).unwrap_or("png").to_ascii_lowercase();
+                let ext = input
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("png")
+                    .to_ascii_lowercase();
                 let name = format!("source.{ext}");
                 std::fs::copy(input, dir.join(&name))?;
                 crate::vecsign::to_pdf(&dir.join(&name), &pdf)?;
@@ -190,15 +214,19 @@ impl Document {
     /// Il documento com'era prima della firma digitale (`.p7m`): il file in
     /// [`Document::original`], o il PDF per un PDF firmato.
     pub fn signed_source(&self) -> Option<PathBuf> {
-        if self.signed.is_none() {
-            return None;
-        }
-        Some(self.dir.join(self.original.as_deref().unwrap_or("source.pdf")))
+        self.signed.as_ref()?;
+        Some(
+            self.dir
+                .join(self.original.as_deref().unwrap_or("source.pdf")),
+        )
     }
 
     /// L'estensione di [`Document::signed_source`].
     pub fn signed_source_ext(&self) -> String {
-        self.original.as_deref().and_then(|o| o.rsplit_once('.')).map_or_else(|| "pdf".into(), |(_, e)| e.to_ascii_lowercase())
+        self.original
+            .as_deref()
+            .and_then(|o| o.rsplit_once('.'))
+            .map_or_else(|| "pdf".into(), |(_, e)| e.to_ascii_lowercase())
     }
 
     /// Testo di tutto il documento per la chat AI (vedi [`text_of`]).
@@ -231,7 +259,11 @@ impl Document {
         let mut strokes = strokes.unwrap_or_default();
         strokes.append(&mut std::mem::take(&mut self.extra));
         let n = pngs.len();
-        let mut extra = if strokes.len() > n { strokes.split_off(n) } else { Vec::new() };
+        let mut extra = if strokes.len() > n {
+            strokes.split_off(n)
+        } else {
+            Vec::new()
+        };
         while extra.last().is_some_and(|p| p.is_empty()) {
             extra.pop();
         }
@@ -265,10 +297,14 @@ impl Document {
     fn open_impl(id: &str, geom: Option<PadGeom>) -> Result<Document> {
         let dir = Path::new(DOC_DIR).join(id);
         let mut f: DocFmt = serde_json::from_str(
-            &std::fs::read_to_string(dir.join("doc.json")).with_context(|| format!("documento {id} non trovato"))?,
+            &std::fs::read_to_string(dir.join("doc.json"))
+                .with_context(|| format!("documento {id} non trovato"))?,
         )?;
         if let (Some(from), Some(to)) = (f.pad, geom) {
-            let sizes: Vec<(f32, f32)> = pdfdoc::pages(&dir.join("source.pdf"))?.iter().map(|p| p.display_size()).collect();
+            let sizes: Vec<(f32, f32)> = pdfdoc::pages(&dir.join("source.pdf"))?
+                .iter()
+                .map(|p| p.display_size())
+                .collect();
             crate::docstore::convert(&mut f.pages, &sizes, from, to);
             crate::docstore::convert(&mut f.extra, &sizes, from, to);
         }
@@ -295,7 +331,11 @@ impl Document {
             created: self.created.clone(),
             current: self.current,
             original: self.original.clone(),
-            pages: self.pages.iter().map(|p| strokes_to_fmt(&p.strokes)).collect(),
+            pages: self
+                .pages
+                .iter()
+                .map(|p| strokes_to_fmt(&p.strokes))
+                .collect(),
             extra: self.extra.iter().map(|p| strokes_to_fmt(p)).collect(),
             pad: self.pad,
             signed: self.signed.clone(),
@@ -323,9 +363,18 @@ impl Document {
     /// Estensione del file firmato: quella del Word o dell'immagine di
     /// partenza (il vecchio .doc diventa .docx), altrimenti pdf.
     pub fn signed_ext(&self) -> String {
-        match self.original.as_deref().and_then(|n| Path::new(n).extension()).and_then(|e| e.to_str()) {
-            Some(e @ ("docx" | "docm" | "dotx" | "dotm" | "odt" | "rtf" | "svg" | "svgz")) => e.to_string(),
-            Some(e @ ("png" | "jpg" | "jpeg" | "webp" | "tif" | "tiff" | "bmp" | "gif")) => crate::rasign::signed_ext(e).to_string(),
+        match self
+            .original
+            .as_deref()
+            .and_then(|n| Path::new(n).extension())
+            .and_then(|e| e.to_str())
+        {
+            Some(e @ ("docx" | "docm" | "dotx" | "dotm" | "odt" | "rtf" | "svg" | "svgz")) => {
+                e.to_string()
+            }
+            Some(e @ ("png" | "jpg" | "jpeg" | "webp" | "tif" | "tiff" | "bmp" | "gif")) => {
+                crate::rasign::signed_ext(e).to_string()
+            }
             // un testo (Markdown, .txt, .html) non tiene l'inchiostro: diventa PDF
             Some("md" | "markdown" | "txt" | "html" | "htm") => "pdf".into(),
             Some(_) => "docx".into(),
@@ -338,19 +387,25 @@ impl Document {
     pub fn export_signed(&self, view: View, pad: &Drawing, dst: &Path) -> Result<()> {
         let per_page = self.overlay(view, pad);
         // un testo aperto con WordCraft: le sue pagine (il PDF di WordCraft) con i tratti sopra
-        if let Some(orig) = self.original.as_ref().filter(|o| !crate::wordsign::is_text(Path::new(o))) {
+        if let Some(orig) = self
+            .original
+            .as_ref()
+            .filter(|o| !crate::wordsign::is_text(Path::new(o)))
+        {
             let ink: Vec<crate::wordsign::InkStroke> = per_page
                 .into_iter()
                 .enumerate()
                 .flat_map(|(page, strokes)| {
-                    strokes.into_iter().map(move |s| crate::wordsign::InkStroke {
-                        page,
-                        pts: s.pts,
-                        color: s.color,
-                        width_frac: s.width_frac,
-                        highlight: s.highlight,
-                        stamp: s.stamp,
-                    })
+                    strokes
+                        .into_iter()
+                        .map(move |s| crate::wordsign::InkStroke {
+                            page,
+                            pts: s.pts,
+                            color: s.color,
+                            width_frac: s.width_frac,
+                            highlight: s.highlight,
+                            stamp: s.stamp,
+                        })
                 })
                 .collect();
             let src = self.dir.join(orig);
@@ -375,22 +430,42 @@ impl Document {
     /// timbro dell'ultima pagina che ne ha (frazioni della pagina).
     pub fn digital_sign_box(&self, view: View, pad: &Drawing) -> crate::firmadigitale::Visible {
         let per_page = self.overlay(view, pad);
-        let inked = per_page.iter().rposition(|p| p.iter().any(|s| !s.highlight));
+        let inked = per_page
+            .iter()
+            .rposition(|p| p.iter().any(|s| !s.highlight));
         let page = inked.unwrap_or(self.pages.len().saturating_sub(1));
         let ink = inked.map(|i| {
-            per_page[i].iter().filter(|s| !s.highlight).flat_map(|s| s.pts.iter()).fold([1f32, 1.0, 0.0, 0.0], |b, &(x, y)| {
-                let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
-                [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
-            })
+            per_page[i]
+                .iter()
+                .filter(|s| !s.highlight)
+                .flat_map(|s| s.pts.iter())
+                .fold([1f32, 1.0, 0.0, 0.0], |b, &(x, y)| {
+                    let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+                    [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+                })
         });
-        let size = self.pages.get(page).map_or((595.0, 842.0), |p| p.pdf.display_size());
+        let size = self
+            .pages
+            .get(page)
+            .map_or((595.0, 842.0), |p| p.pdf.display_size());
         // dove la pagina è libera: l'immagine della pagina dice dov'è il testo
-        let img = self.pages.get(page).and_then(|p| tiny_skia::Pixmap::load_png(&p.png).ok());
+        let img = self
+            .pages
+            .get(page)
+            .and_then(|p| tiny_skia::Pixmap::load_png(&p.png).ok());
         let frac = match img {
             Some(pm) => {
-                let mut busy = crate::firmadigitale::Busy::from_rgba(pm.width(), pm.height(), pm.data());
-                for s in per_page.get(page).into_iter().flatten().filter(|s| !s.highlight) {
-                    busy.mark(s.pts.iter().fold([1f32, 1.0, 0.0, 0.0], |b, &(x, y)| [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]));
+                let mut busy =
+                    crate::firmadigitale::Busy::from_rgba(pm.width(), pm.height(), pm.data());
+                for s in per_page
+                    .get(page)
+                    .into_iter()
+                    .flatten()
+                    .filter(|s| !s.highlight)
+                {
+                    busy.mark(s.pts.iter().fold([1f32, 1.0, 0.0, 0.0], |b, &(x, y)| {
+                        [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+                    }));
                 }
                 crate::firmadigitale::free_box(size, ink, &busy)
             }
@@ -403,8 +478,7 @@ impl Document {
     fn overlay(&self, view: View, pad: &Drawing) -> Vec<Vec<OverlayStroke>> {
         let (pw, ph) = page_dims(pad);
         let g = PageGeom::new(view, pw, ph);
-        self
-            .pages
+        self.pages
             .iter()
             .map(|p| {
                 let (dw, dh) = p.pdf.display_size();
@@ -493,10 +567,11 @@ mod tests {
     fn adattamento() {
         // A4 verticale dentro una pagina del pad un po' più larga
         let r = fit_rect(595.0, 842.0, 21600.0, 29700.0);
-        assert!((r[3] - 1.0).abs() < 1e-4 && r[2] < 1.0 && (r[0] - (1.0 - r[2]) / 2.0).abs() < 1e-6);
+        assert!(
+            (r[3] - 1.0).abs() < 1e-4 && r[2] < 1.0 && (r[0] - (1.0 - r[2]) / 2.0).abs() < 1e-6
+        );
         // pagina orizzontale: bande sopra e sotto
         let r = fit_rect(842.0, 595.0, 21600.0, 29700.0);
         assert!((r[2] - 1.0).abs() < 1e-4 && r[3] < 1.0);
     }
 }
-
